@@ -146,6 +146,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigateToForgot }) => {
             >
               Está com problemas para acessar o sistema?
             </button>
+            <a
+              href="/portal-svo"
+              className="mt-3 inline-block rounded px-2 py-2 text-sm font-medium text-slate-700 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+            >
+              Portal externo de atendimento SVO
+            </a>
           </div>
         </div>
       </div>

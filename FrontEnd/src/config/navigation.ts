@@ -160,6 +160,7 @@ const TELA_INICIAL_POR_PERFIL: Record<UserRole, TabId> = {
   SVO: "svo",
   MOTORISTA: "viagens",
   SOLICITANTE: "solicitacoes",
+  EXTERNO: "dashboard",
 };
 
 /** Ordem de prioridade quando o usuário possui mais de um perfil. */
