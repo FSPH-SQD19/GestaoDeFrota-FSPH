@@ -7,6 +7,8 @@ function apiBaseUrl(): string {
     ? fromEnv.replace(/\/$/, "")
     : DEFAULT_API_URL;
 }
+export const EVENTO_SESSAO_PORTAL_EXPIRADA = "svo-portal-sessao-expirada";
+
 export const api = axios.create({
   baseURL: apiBaseUrl(),
   withCredentials: true,
@@ -55,6 +57,9 @@ api.interceptors.response.use(
       error.response?.status === 401 &&
       !isLoginRequest(error.config)
     ) {
+      if (error.config?.url?.startsWith("/api/v1/svo/solicitacoes-externas")) {
+        window.dispatchEvent(new Event(EVENTO_SESSAO_PORTAL_EXPIRADA));
+      }
       clearAuthSession();
       onUnauthorized?.();
     }

@@ -6,8 +6,8 @@ import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { Sidebar } from "./components/layout/Sidebar";
 import { Header } from "./components/layout/Header";
 import { podeAcessar, telaInicial, type TabId } from "./config/navigation";
-import { api } from "./services/api";
-import { CadastroExternoSvo, PortalExternoSvo } from "./pages/svo/PortalExternoSvo";
+import { api, EVENTO_SESSAO_PORTAL_EXPIRADA } from "./services/api";
+import { AcessoExternoSvo, PortalExternoSvo } from "./pages/svo/PortalExternoSvo";
 import { TriagemExternaSvo } from "./pages/svo/TriagemExternaSvo";
 
 const MotoristaPwa = lazy(() => import("./features/motorista/MotoristaPwa"));
@@ -70,6 +70,17 @@ const AuditoriaPage = lazy(() =>
 const AppContent: React.FC = () => {
   const { isAuthenticated, isLoading, user } = useAuth();
   const roles = user?.roles ?? [];
+  const somenteExterno = roles.length === 1 && roles[0] === "EXTERNO";
+  const [sessaoPortalExpirada, setSessaoPortalExpirada] = useState(false);
+  const caminho = window.location.pathname.replace(/\/$/, "");
+  const noPortal = caminho === "/portal-svo" || caminho === "/portal-svo/cadastro";
+
+  useEffect(() => {
+    const avisar = () => setSessaoPortalExpirada(true);
+    window.addEventListener(EVENTO_SESSAO_PORTAL_EXPIRADA, avisar);
+    return () => window.removeEventListener(EVENTO_SESSAO_PORTAL_EXPIRADA, avisar);
+  }, []);
+
   const [authView, setAuthView] = useState<"login" | "forgot">("login");
   const [activeTab, setActiveTab] = useState<TabId>(() =>
     window.location.pathname === "/motorista" && roles.includes("MOTORISTA")
@@ -105,7 +116,9 @@ const AppContent: React.FC = () => {
       <div className="min-h-screen w-full flex items-center justify-center bg-[#F6F7F9] font-sans">
         <div className="flex flex-col items-center gap-3">
           <div className="w-7 h-7 border-2 border-slate-300 border-t-slate-900 rounded-full animate-spin" />
-          <span className="text-xs text-slate-500 font-medium">Carregando sistema FSPH...</span>
+          <span role="status" className="text-xs text-slate-500 font-medium">
+            Carregando sistema FSPH...
+          </span>
         </div>
       </div>
     );
@@ -113,16 +126,25 @@ const AppContent: React.FC = () => {
 
   // Visualização de telas não autenticadas (Login / Esqueci a Senha)
   if (!isAuthenticated) {
-    if (window.location.pathname === "/portal-svo/cadastro") return <CadastroExternoSvo />;
+    if (noPortal || sessaoPortalExpirada) {
+      return (
+        <AcessoExternoSvo
+          cadastro={caminho === "/portal-svo/cadastro"}
+          sessaoExpirada={sessaoPortalExpirada}
+          onLogin={() => setSessaoPortalExpirada(false)}
+        />
+      );
+    }
     if (authView === "forgot") {
       return <ForgotPasswordPage onBackToLogin={() => setAuthView("login")} />;
     }
     return <LoginPage onNavigateToForgot={() => setAuthView("forgot")} />;
   }
 
-  // Se o perfil atual não tiver acesso à aba selecionada, cai na tela inicial do perfil
-  if (roles.includes("EXTERNO")) return <PortalExternoSvo key={user?.id} />;
+  if (somenteExterno) return <PortalExternoSvo key={user?.id} />;
+  if (noPortal || roles.includes("EXTERNO")) return <AcessoExternoSvo acessoNegado />;
 
+  // Se o perfil atual não tiver acesso à aba selecionada, cai na tela inicial do perfil
   const currentTab: TabId =
     window.location.pathname === "/motorista" && roles.includes("MOTORISTA")
       ? "viagens"
