@@ -58,6 +58,7 @@ function estiloTipoNotificacao(tipo: string): {
         containerClass: "bg-amber-50 text-amber-800 border border-amber-200",
       };
     case "SVO_DESINFECCAO_CONCLUIDA":
+    case "SVO_SOLICITACAO_EXTERNA":
       return {
         Icone: ShieldCheck,
         containerClass: "bg-blue-50 text-blue-700 border border-blue-200",
