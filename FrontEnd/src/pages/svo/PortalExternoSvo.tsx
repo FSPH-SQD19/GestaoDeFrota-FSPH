@@ -1,9 +1,11 @@
 import { isAxiosError } from "axios";
 import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from "react";
+import { NotificacoesDropdown } from "../../components/layout/NotificacoesDropdown";
 import { useAuth } from "../../contexts/auth";
 import { respostaDeErro } from "../../lib/api";
 import { api, resetCsrf } from "../../services/api";
 import { startBrowserSession } from "../../services/browserSession";
+import { dispararAtualizacaoNotificacoes } from "../../services/notificacoesService";
 
 const base = "/api/v1/svo/solicitacoes-externas";
 const foco =
@@ -20,7 +22,9 @@ type Resumo = {
   situacao: string;
   mensagem: string;
   permiteComplementar: boolean;
+  atualizadoEm: string;
 };
+type Evento = { situacao: string; ocorridoEm: string };
 
 function Campo({ rotulo, ...props }: ComponentProps<"input"> & { rotulo: string }) {
   return (
@@ -49,6 +53,41 @@ function mensagemPortal(error: unknown, fallback: string) {
       return "O atendimento está indisponível no momento. Tente novamente em instantes.";
   }
   return respostaDeErro(error, fallback);
+}
+
+function Historico({ id }: { id: string }) {
+  const [eventos, setEventos] = useState<Evento[]>();
+  const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void api
+      .get<{ historico: Evento[] }>(`${base}/${encodeURIComponent(id)}`, {
+        signal: controller.signal,
+        timeout,
+      })
+      .then(({ data }) => setEventos(data.historico))
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted)
+          setErro(mensagemPortal(error, "Não foi possível ler o histórico."));
+      });
+    return () => controller.abort();
+  }, [id]);
+
+  if (erro) return <p role="alert">{erro}</p>;
+  if (!eventos) return <p role="status">Carregando histórico…</p>;
+  return (
+    <ol className="space-y-1 text-sm">
+      {eventos.map((evento, indice) => (
+        <li key={`${evento.ocorridoEm}-${indice}`}>
+          {evento.situacao} ·{" "}
+          <time dateTime={evento.ocorridoEm}>
+            {new Date(evento.ocorridoEm).toLocaleString("pt-BR")}
+          </time>
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 export function AcessoExternoSvo({
@@ -173,6 +212,7 @@ export function AcessoExternoSvo({
 export function PortalExternoSvo() {
   const { logout } = useAuth();
   const [lista, setLista] = useState<Resumo[]>([]);
+  const [historico, setHistorico] = useState<string>();
   const [pagina, setPagina] = useState(1);
   const [total, setTotal] = useState(0);
   const [atualizacao, setAtualizacao] = useState(0);
@@ -242,6 +282,7 @@ export function PortalExternoSvo() {
         setMensagem(`Solicitação recebida. Protocolo ${data.protocolo}.`);
       }
       form.reset();
+      dispararAtualizacaoNotificacoes();
       carregar(id ? pagina : 1);
     } catch (error) {
       const precisaIdentificacao =
@@ -268,9 +309,12 @@ export function PortalExternoSvo() {
       <div className="mx-auto max-w-5xl space-y-5">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-2xl font-semibold">Portal de atendimento SVO</h1>
-          <button type="button" className={link} onClick={() => void logout()}>
-            Sair
-          </button>
+          <div className="flex items-center gap-3">
+            <NotificacoesDropdown />
+            <button type="button" className={link} onClick={() => void logout()}>
+              Sair
+            </button>
+          </div>
         </header>
         <p
           role="status"
@@ -366,6 +410,20 @@ export function PortalExternoSvo() {
                       {item.protocolo} · {item.situacao}
                     </h3>
                     <p>{item.mensagem}</p>
+                    <button
+                      type="button"
+                      className={link}
+                      aria-expanded={historico === item.id}
+                      aria-controls={`historico-${item.id}`}
+                      onClick={() => setHistorico(historico === item.id ? undefined : item.id)}
+                    >
+                      Histórico do protocolo
+                    </button>
+                    {historico === item.id && (
+                      <div id={`historico-${item.id}`}>
+                        <Historico key={item.atualizadoEm} id={item.id} />
+                      </div>
+                    )}
                     {item.permiteComplementar && (
                       <form
                         aria-labelledby={`protocolo-${item.id}`}
