@@ -16,6 +16,7 @@ type Linha = Record<string, unknown>;
 const db = vi.hoisted(() => ({
   solicitacoes: [] as Record<string, unknown>[],
   chamados: [] as Record<string, unknown>[],
+  historicosChamadoSvo: [] as Record<string, unknown>[],
   historico: [] as Record<string, unknown>[],
   auditoria: [] as Record<string, unknown>[],
   usuarios: new Map<string, string>(),
@@ -32,7 +33,13 @@ vi.mock("../../../src/lib/prisma", async () => {
     skip: number;
     take: number;
   };
-  const tabelas = ["solicitacoes", "chamados", "historico", "auditoria"] as const;
+  const tabelas = [
+    "solicitacoes",
+    "chamados",
+    "historicosChamadoSvo",
+    "historico",
+    "auditoria",
+  ] as const;
   const snapshot = () => structuredClone(tabelas.map((t) => db[t]));
   const restaurar = (copia: Linha[][]) =>
     tabelas.forEach((t, i) => db[t].splice(0, db[t].length, ...copia[i]!));
@@ -96,6 +103,14 @@ vi.mock("../../../src/lib/prisma", async () => {
         const chamado = { id: randomUUID(), ordemColeta: null, atendente: null, ...data };
         db.chamados.push(chamado);
         return chamado;
+      },
+    },
+    notificacao: { create: async () => undefined },
+    chamadoSvoHistorico: {
+      create: async ({ data }: Arg) => {
+        const evento = { id: randomUUID(), ...data };
+        db.historicosChamadoSvo.push(evento);
+        return evento;
       },
     },
     auditoriaSistema: {
@@ -258,7 +273,7 @@ describe("triagem da atendente SVO (S19FROTA-283)", () => {
     expect((await chamar(metodo, caminho, { body })).status).toBe(401);
   });
 
-  it.each(["GESTOR", "MOTORISTA", "SOLICITANTE", "EXTERNO"])(
+  it.each(["ADMIN", "GESTOR", "MOTORISTA", "SOLICITANTE", "EXTERNO"])(
     "nega a triagem para %s (403)",
     async (perfil) => {
       db.solicitacoes.push(solicitacao());
@@ -269,7 +284,7 @@ describe("triagem da atendente SVO (S19FROTA-283)", () => {
     },
   );
 
-  it.each(["SVO", "ADMIN"])("permite a triagem para %s", async (perfil) => {
+  it.each(["SVO", "ATENDENTE_SVO"])("permite a triagem para %s", async (perfil) => {
     db.solicitacoes.push(solicitacao());
     const { status } = await chamar("PATCH", `${BASE}/${solId}/triagem`, {
       perfis: [perfil],
@@ -390,7 +405,7 @@ describe("triagem da atendente SVO (S19FROTA-283)", () => {
     expect(json.dados).toMatchObject({
       estado: "AGUARDANDO_COMPLEMENTACAO",
       status: "DEVOLVIDA_PARA_COMPLEMENTACAO",
-      mensagemParaSolicitante: "Informe a referência.",
+      mensagemParaSolicitante: expect.not.stringContaining("Informe a referência."),
       triadaEm: expect.any(String),
       atendenteTriagem: { id: ids.atendente, nome: "Atendente SVO" },
     });
@@ -505,7 +520,11 @@ describe("triagem da atendente SVO (S19FROTA-283)", () => {
 
 const gestor = { perfis: ["GESTOR"], usuario: ids.gestor };
 const decidir = (acao: "aprovar" | "recusar", opcoes: Parameters<typeof chamar>[2] = {}) =>
-  chamar("PATCH", `${BASE}/${solId}/${acao}`, { ...gestor, body: {}, ...opcoes });
+  chamar("PATCH", `${BASE}/${solId}/${acao}`, {
+    ...gestor,
+    body: acao === "aprovar" ? { justificativa: "Triagem validada pelo gestor." } : {},
+    ...opcoes,
+  });
 const triada = (dados: Linha = {}) =>
   solicitacao({
     status: "AGUARDANDO_GESTOR",

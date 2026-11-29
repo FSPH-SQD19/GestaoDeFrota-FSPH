@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { deduplicarNotificacoes } from "../../lib/svoPermissoes";
 import {
   AlertTriangle,
   Bell,
@@ -58,6 +59,7 @@ function estiloTipoNotificacao(tipo: string): {
         containerClass: "bg-amber-50 text-amber-800 border border-amber-200",
       };
     case "SVO_DESINFECCAO_CONCLUIDA":
+    case "SVO_SOLICITACAO_EXTERNA":
       return {
         Icone: ShieldCheck,
         containerClass: "bg-blue-50 text-blue-700 border border-blue-200",
@@ -131,7 +133,7 @@ export const NotificacoesDropdown: React.FC = () => {
         ) {
           return;
         }
-        setNotificacoes(resposta.data);
+        setNotificacoes(deduplicarNotificacoes(resposta.data));
         setNaoLidas(resposta.meta.naoLidas);
         setErroCarregamento(null);
       })
@@ -313,14 +315,17 @@ export const NotificacoesDropdown: React.FC = () => {
     }
   }
 
+  const notificacoesUnicas = useMemo(() => deduplicarNotificacoes(notificacoes), [notificacoes]);
+
   const notificacoesVisiveis = useMemo(
-    () => (filtro === "NAO_LIDAS" ? notificacoes.filter((item) => !item.lida) : notificacoes),
-    [filtro, notificacoes],
+    () =>
+      filtro === "NAO_LIDAS" ? notificacoesUnicas.filter((item) => !item.lida) : notificacoesUnicas,
+    [filtro, notificacoesUnicas],
   );
 
   const naoLidasCarregadas = useMemo(
-    () => notificacoes.filter((item) => !item.lida).length,
-    [notificacoes],
+    () => notificacoesUnicas.filter((item) => !item.lida).length,
+    [notificacoesUnicas],
   );
   const naoLidasAnterioresOcultas =
     filtro === "TODAS" && !carregando ? Math.max(0, naoLidas - naoLidasCarregadas) : 0;

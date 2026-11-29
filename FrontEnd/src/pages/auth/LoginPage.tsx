@@ -152,6 +152,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigateToForgot }) => {
             >
               Portal externo de atendimento SVO
             </a>
+            <a href="/portal-svo/cadastro" className="mt-3 block text-sm underline">
+              Criar conta para solicitar atendimento SVO
+            </a>
           </div>
         </div>
       </div>

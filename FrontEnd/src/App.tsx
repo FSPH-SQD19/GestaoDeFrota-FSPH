@@ -8,6 +8,7 @@ import { Header } from "./components/layout/Header";
 import { podeAcessar, telaInicial, type TabId } from "./config/navigation";
 import { api, EVENTO_SESSAO_PORTAL_EXPIRADA } from "./services/api";
 import { AcessoExternoSvo, PortalExternoSvo } from "./pages/svo/PortalExternoSvo";
+import { TriagemExternaSvo } from "./pages/svo/TriagemExternaSvo";
 
 const MotoristaPwa = lazy(() => import("./features/motorista/MotoristaPwa"));
 const CentralOperacional = lazy(() => import("./features/motorista/CentralOperacional"));
@@ -220,6 +221,7 @@ const AppContent: React.FC = () => {
             {currentTab === "motoristas" && <MotoristasPage />}
 
             {currentTab === "solicitacoes" && <SolicitacoesPage />}
+            {currentTab === "triagemExternaSvo" && <TriagemExternaSvo />}
             {currentTab === "solicitacoesExternasSvo" && <SolicitacoesExternasSvoPage />}
             {currentTab === "agenda" && <AgendaPage />}
 
