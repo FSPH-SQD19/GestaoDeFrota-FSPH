@@ -1017,6 +1017,159 @@ export async function popularDemonstracao(prisma: PrismaClient) {
           criadoEm: day(0, 12),
         },
       });
+
+      // Sincroniza tarefas e saídas operacionais ativas do PWA para Fábio (Frota Adm) e Ronei (SVO)
+      const checklistPadrao = {
+        pneus: true,
+        iluminacao: true,
+        freios: true,
+        limpadores: true,
+        nivelCombustivel: true,
+        documentacao: true,
+      };
+      await tx.solicitacaoViagem.updateMany({
+        where: { id: id("solicitacao:6") },
+        data: {
+          status: "APROVADA",
+          motoristaAlocadoId: driver(0),
+          veiculoAlocadoId: vehicle(1),
+          origem: "Sede FSPH / HEMOSE — Aracaju/SE",
+          destino: "Hospital Regional — Lagarto/SE",
+          origemCoordenadas: [-37.0731, -10.9472],
+          destinoCoordenadas: [-37.65, -10.9167],
+        },
+      });
+      await tx.solicitacaoViagem.updateMany({
+        where: { id: id("solicitacao:7") },
+        data: {
+          status: "EM_TRANSITO",
+          motoristaAlocadoId: driver(0),
+          veiculoAlocadoId: vehicle(0),
+          origem: "Sede FSPH / HEMOSE — Aracaju/SE",
+          destino: "LACEN Laboratório Central — Aracaju/SE",
+          origemCoordenadas: [-37.0731, -10.9472],
+          destinoCoordenadas: [-37.0558, -10.9161],
+        },
+      });
+      const pontosAdm = [
+        {
+          id: "origem",
+          nome: "Sede FSPH / HEMOSE — Aracaju/SE",
+          coordenadas: [-37.0731, -10.9472],
+        },
+        {
+          id: "destino",
+          nome: "LACEN Laboratório Central — Aracaju/SE",
+          coordenadas: [-37.0558, -10.9161],
+        },
+      ];
+      await tx.saidaOperacional.upsert({
+        where: { id: id("saida:adm:7") },
+        update: {
+          status: "EM_ANDAMENTO",
+          motoristaId: driver(0),
+          veiculoId: vehicle(0),
+          solicitacaoId: id("solicitacao:7"),
+          kmInicial: 38400,
+          kmFinal: null,
+          fim: null,
+          pontos: pontosAdm,
+        },
+        create: {
+          id: id("saida:adm:7"),
+          tipo: "ADMINISTRATIVA",
+          status: "EM_ANDAMENTO",
+          motoristaId: driver(0),
+          veiculoId: vehicle(0),
+          solicitacaoId: id("solicitacao:7"),
+          kmInicial: 38400,
+          checklistSaida: checklistPadrao,
+          pontos: pontosAdm,
+        },
+      });
+
+      const chamadoSvoAtivoId = id("chamado:3");
+      const ordemSvoAtivaId = id("ordem:3");
+      await tx.$executeRaw`
+        UPDATE chamados_svo
+        SET localizacao_geo = ST_SetSRID(ST_MakePoint(-37.065, -10.915), 4326),
+            endereco_ocorrencia = 'Unidade de Saúde / Residência 4 — Aracaju/SE'
+        WHERE id = ${chamadoSvoAtivoId}::uuid
+      `;
+      await tx.ordemColetaSvo.updateMany({
+        where: { id: ordemSvoAtivaId },
+        data: {
+          status: "EM_DESLOCAMENTO",
+          motoristaId: driver(1),
+          veiculoId: vehicle(4),
+          baseCoordenadas: [-37.0731, -10.9472],
+          dataHoraChegadaLocal: null,
+          dataHoraEntregaSvo: null,
+        },
+      });
+      const saidasAntigasSvo = await tx.saidaOperacional.findMany({
+        where: {
+          motoristaId: driver(1),
+          id: { not: id("saida:svo:3") },
+        },
+        select: { id: true },
+      });
+      if (saidasAntigasSvo.length > 0) {
+        const idsAntigos = saidasAntigasSvo.map((s) => s.id);
+        await tx.saidaOrdem.deleteMany({ where: { saidaId: { in: idsAntigos } } });
+        await tx.comandoSaida.deleteMany({ where: { saidaId: { in: idsAntigos } } });
+        await tx.posicaoSaida.deleteMany({ where: { saidaId: { in: idsAntigos } } });
+        await tx.saidaOperacional.deleteMany({ where: { id: { in: idsAntigos } } });
+      }
+      await tx.comandoSaida.deleteMany({
+        where: { saidaId: { in: [id("saida:adm:7"), id("saida:svo:3")] } },
+      });
+      const pontosSvo = [
+        {
+          id: ordemSvoAtivaId,
+          nome: "Unidade de Saúde / Residência 4 — Aracaju/SE",
+          coordenadas: [-37.065, -10.915],
+        },
+        {
+          id: "base",
+          nome: "Retorno à base SVO — Aracaju/SE",
+          coordenadas: [-37.0731, -10.9472],
+        },
+      ];
+      await tx.saidaOperacional.upsert({
+        where: { id: id("saida:svo:3") },
+        update: {
+          status: "EM_ANDAMENTO",
+          motoristaId: driver(1),
+          veiculoId: vehicle(4),
+          kmInicial: 73000,
+          kmFinal: null,
+          fim: null,
+          pontos: pontosSvo,
+        },
+        create: {
+          id: id("saida:svo:3"),
+          tipo: "SVO",
+          status: "EM_ANDAMENTO",
+          motoristaId: driver(1),
+          veiculoId: vehicle(4),
+          kmInicial: 73000,
+          checklistSaida: checklistPadrao,
+          pontos: pontosSvo,
+        },
+      });
+      await tx.saidaOrdem.upsert({
+        where: { ordemId: ordemSvoAtivaId },
+        update: {
+          saidaId: id("saida:svo:3"),
+          visitadaEm: null,
+        },
+        create: {
+          saidaId: id("saida:svo:3"),
+          ordemId: ordemSvoAtivaId,
+          visitadaEm: null,
+        },
+      });
     },
     { maxWait: 15_000, timeout: 120_000 },
   );
