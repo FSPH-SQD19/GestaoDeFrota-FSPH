@@ -81,9 +81,9 @@ export function FrotaSvo({
                     className="mt-3 w-full"
                     disabled={liberandoEsta}
                     onClick={() => handleConcluirDesinfeccao(v)}
+                    rightIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
                   >
-                    {liberandoEsta ? "Liberando..." : "Confirmar desinfecção"}{" "}
-                    <CheckCircle2 className="ml-1 h-3.5 w-3.5" />
+                    {liberandoEsta ? "Liberando..." : "Confirmar desinfecção"}
                   </Button>
                 )}
 

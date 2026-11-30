@@ -107,7 +107,10 @@ export async function popularDemonstracao(prisma: PrismaClient) {
         });
         const usuario = await tx.usuario.upsert({
           where: { email: account.email },
-          update: {},
+          update: {
+            senhaHash: hashes[index],
+            ativo: true,
+          },
           create: {
             id: account.id,
             nome: account.nome,
@@ -467,6 +470,24 @@ export async function popularDemonstracao(prisma: PrismaClient) {
           acao: "SEED_DEMO",
           tabelaAfetada: "dados_demonstracao",
           dadosNovos: { demonstracao: true, versao: namespace, dataReferencia: today },
+          criadoEm: day(0, 12),
+        },
+      });
+      await tx.auditoriaSistema.upsert({
+        where: { id: id("auditoria:login") },
+        update: {},
+        create: {
+          id: id("auditoria:login"),
+          usuarioId: user("gestor"),
+          acao: "LOGIN",
+          tabelaAfetada: "usuarios",
+          registroId: user("gestor"),
+          dadosNovos: {
+            email: "gestor@demo.frota.test",
+            perfil: "GESTOR",
+            senhaHash: hashes[1],
+            token: "sessao-jwt-httponly-demo",
+          },
           criadoEm: day(0, 12),
         },
       });

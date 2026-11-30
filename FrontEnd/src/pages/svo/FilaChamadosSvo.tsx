@@ -261,16 +261,18 @@ export function FilaChamadosSvo({
             variant="outline"
             disabled={page <= 1 || carregando}
             onClick={() => mudarPagina(page - 1)}
+            leftIcon={<ChevronLeft className="h-3.5 w-3.5" />}
           >
-            <ChevronLeft className="h-3.5 w-3.5" /> Anterior
+            Anterior
           </Button>
           <Button
             size="sm"
             variant="outline"
             disabled={page >= totalPages || carregando}
             onClick={() => mudarPagina(page + 1)}
+            rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
           >
-            Próxima <ChevronRight className="h-3.5 w-3.5" />
+            Próxima
           </Button>
         </div>
       </div>

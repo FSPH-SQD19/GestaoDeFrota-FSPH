@@ -87,6 +87,7 @@ const diasAteVencimento = (data: string) => {
 
 const statusLabels: Record<string, string> = {
   DISPONIVEL: "Disponível",
+  OCUPADO: "Ocupado",
   EM_VIAGEM: "Em viagem",
   INDISPONIVEL: "Indisponível",
   EM_ROTA: "Em rota",
@@ -95,6 +96,7 @@ const statusLabels: Record<string, string> = {
 
 const statusVariant: Record<string, "success" | "info" | "warning" | "neutral"> = {
   Disponível: "success",
+  Ocupado: "info",
   "Em viagem": "info",
   Indisponível: "warning",
   "Em rota": "info",
