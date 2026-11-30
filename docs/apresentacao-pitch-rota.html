@@ -603,21 +603,43 @@
                   ${steps
                     .map(
                       (st, idx) => `
-                    <button onclick="demoStep = ${idx}; liveIframeMode = false; renderCurrentSlide();" class="px-3 py-1.5 rounded-lg font-mono-tech text-xs transition cursor-pointer ${demoStep === idx && !liveIframeMode ? "bg-amber-500 text-slate-950 font-bold" : "bg-[#11222B] text-slate-300 border border-[#1F3A49]"}">
+                    <button onclick="demoStep = ${idx}; liveIframeMode = false; window.videoMode = false; renderCurrentSlide();" class="px-3 py-1.5 rounded-lg font-mono-tech text-xs transition cursor-pointer ${demoStep === idx && !liveIframeMode && !window.videoMode ? "bg-amber-500 text-slate-950 font-bold" : "bg-[#11222B] text-slate-300 border border-[#1F3A49]"}">
                       ${st.title}
                     </button>
                   `,
                     )
                     .join("")}
                 </div>
-                <button onclick="liveIframeMode = !liveIframeMode; renderCurrentSlide();" class="px-3 py-1.5 rounded-lg font-mono-tech text-xs border cursor-pointer ${liveIframeMode ? "bg-emerald-500 text-slate-950 font-bold border-emerald-400" : "bg-[#11222B] text-emerald-300 border-emerald-500/40"}">
-                  ${liveIframeMode ? "🟢 Modo Ao Vivo (localhost:5173)" : "⚡ Abrir localhost:5173 Ao Vivo no Slide"}
-                </button>
+                <div class="flex gap-2">
+                  <button onclick="window.videoMode = !window.videoMode; liveIframeMode = false; renderCurrentSlide();" class="px-3 py-1.5 rounded-lg font-mono-tech text-xs border cursor-pointer ${window.videoMode ? "bg-amber-500 text-slate-950 font-bold border-amber-400" : "bg-[#11222B] text-amber-300 border-amber-500/40"}">
+                    ${window.videoMode ? "🎬 Reproduzindo Vídeos Reais" : "🎬 Rodar Vídeos Reais no Slide"}
+                  </button>
+                  <button onclick="liveIframeMode = !liveIframeMode; window.videoMode = false; renderCurrentSlide();" class="px-3 py-1.5 rounded-lg font-mono-tech text-xs border cursor-pointer ${liveIframeMode ? "bg-emerald-500 text-slate-950 font-bold border-emerald-400" : "bg-[#11222B] text-emerald-300 border-emerald-500/40"}">
+                    ${liveIframeMode ? "🟢 Modo Ao Vivo (localhost:5173)" : "⚡ Abrir localhost:5173 Ao Vivo"}
+                  </button>
+                </div>
               </div>
 
               ${
-                liveIframeMode
+                window.videoMode
                   ? `
+                <div class="grid grid-cols-12 gap-5 h-[430px]">
+                  <div class="col-span-8 bento-card rounded-2xl overflow-hidden flex flex-col">
+                    <div class="px-4 py-2 bg-[#0B161C] border-b border-[#1D3542] flex items-center justify-between">
+                      <span class="font-mono-tech text-xs text-amber-300">🎬 VÍDEO 1 · MACBOOK DO VITOR / ADMIN (1440x900)</span>
+                    </div>
+                    <video src="videos/DEMO_1_DESKTOP_GESTOR_ADMIN.webm" controls autoplay loop muted class="w-full flex-1 bg-slate-950 object-contain"></video>
+                  </div>
+                  <div class="col-span-4 bento-card rounded-3xl overflow-hidden flex flex-col border-2 border-cyan-500/40">
+                    <div class="px-4 py-2 bg-[#0B161C] border-b border-[#1D3542] text-center">
+                      <span class="font-mono-tech text-xs text-cyan-300">🎬 VÍDEO 2 · PWA FÁBIO & RONEI (390x844)</span>
+                    </div>
+                    <video src="videos/DEMO_2_MOBILE_PWA_MOTORISTA.webm" controls autoplay loop muted class="w-full flex-1 bg-slate-950 object-contain"></video>
+                  </div>
+                </div>
+              `
+                  : liveIframeMode
+                    ? `
                 <div class="grid grid-cols-12 gap-5 h-[430px]">
                   <div class="col-span-8 bento-card rounded-2xl overflow-hidden flex flex-col">
                     <div class="px-4 py-2 bg-[#0B161C] border-b border-[#1D3542] flex items-center justify-between">
