@@ -24,7 +24,6 @@ export type TabId =
   | "rastreamento"
   | "dashboard"
   | "solicitacoes"
-  | "triagemExternaSvo"
   | "solicitacoesExternasSvo"
   | "agenda"
   | "viagens"
@@ -67,12 +66,6 @@ export const NAV_SECTIONS: NavSection[] = [
         label: (roles) => (isGestao(roles) ? "Solicitações" : "Minhas Solicitações"),
         icon: ClipboardList,
         roles: ["ADMIN", "GESTOR", "SOLICITANTE"],
-      },
-      {
-        id: "triagemExternaSvo",
-        label: () => "Triagem externa SVO",
-        icon: PhoneCall,
-        roles: ["SVO"],
       },
       {
         id: "solicitacoesExternasSvo",
