@@ -437,11 +437,7 @@ export default function MotoristaPwa({ onOpenManagement }: { onOpenManagement?: 
                   <ArrowRight size={20} />
                 </button>
               )}
-              <button
-                className="driver-task-row"
-                onClick={() => void logout()}
-                disabled={busy}
-              >
+              <button className="driver-task-row" onClick={() => void logout()} disabled={busy}>
                 <strong>Encerrar sessão</strong>
                 <LogOut size={20} />
               </button>
