@@ -1,108 +1,95 @@
-# Documentação de Integrações de IA, Engenharia de Prompt e Viabilidade Econômica
+# Documentação de Uso de IA no Desenvolvimento, Engenharia de Prompt e Viabilidade Econômica
 
 > **Fundação de Saúde Parreiras Horta (FSPH) · Squad 19 — ROTA**  
 > **Entrega Final — Takeoff (Porto Digital & Unit)**  
-> _Critérios atendidos: **1.2** (Documentação de Integrações de IA e Engenharia de Prompt), **1.4** (Rastreabilidade), **2.2** (Análise de Custo e Viabilidade Econômica) e **2.3** (Limites, Qualidade e Aprendizados)._
+> _Critérios atendidos: **1.2** (Documentação de IA e Engenharia de Prompt), **1.4** (Rastreabilidade), **2.2** (Análise de Custo e Viabilidade Econômica) e **2.3** (Limites, Qualidade e Aprendizados)._
 
 ---
 
-## 1. Contexto de Uso de IA e Arquitetura Híbrida do Squad 19 (Critério 1.2)
+## 1. Contexto Real de Uso de IA no Projeto (Critério 1.2)
 
-O sistema **ROTA** centraliza a gestão da frota administrativa (transporte de servidores, insumos laboratoriais do LACEN e hemoderivados do HEMOSE) e a logística crítica do **Serviço de Verificação de Óbito (SVO)** da FSPH em Sergipe.
+O sistema **ROTA** centraliza a gestão da frota administrativa (viagens institucionais do HEMOSE, LACEN e áreas internas) e a operação 24/7 do **Serviço de Verificação de Óbito (SVO)** da FSPH em Sergipe.
 
-Por tratar-se de uma operação de **saúde pública 24/7** regida por normas sanitárias (ANVISA), código de trânsito (CTB) e proteção de dados sensíveis (LGPD), o Squad 19 adotou uma **Arquitetura de Engenharia Assistida por IA com Runtime 100% Determinístico**:
+Conforme o escopo definido pelo parceiro e alinhado com a mentoria, **a solução não possui chamadas a modelos de IA (LLMs) em tempo de execução**. Todas as regras de negócio, validações sanitárias, controle de concorrência, permissões RBAC e cálculo de rotas funcionam de maneira determinística no código da aplicação e no banco de dados.
+
+A Inteligência Artificial foi utilizada de forma estruturada **no processo de engenharia de software**, apoiando a equipe na modelagem, implementação, revisão de concorrência, criação de massa de dados sintéticos e escrita de testes automatizados:
 
 ```mermaid
 flowchart TD
-    REQ["Requisitos FSPH & Portarias SVO"] --> PROMPTS["Acervo Versionado (prompts/ PRM-01 a PRM-05)"]
-    PROMPTS --> AI["Modelos de IA na Engenharia (Gemini / Claude / GPT / Copilot)"]
+    REQ["Requisitos FSPH & Regras Operacionais"] --> PROMPTS["Acervo Versionado (prompts/ PRM-01 a PRM-05)"]
+    PROMPTS --> AI["Ferramentas de IA no Desenvolvimento (Gemini / Claude / GPT / Copilot)"]
     AI --> CODE["Código TypeScript + Prisma + React + PostGIS/OSRM"]
-    CODE --> GUARD["Guardrails Determinísticos (Schemas Zod + RBAC + Transações)"]
-    GUARD --> QA["Funil de Qualidade (oxlint --deny-warnings + 1.110+ Testes Vitest & Playwright)"]
-    QA --> PROD["ROTA em Produção / HML (Zero Alucinação, Auditável e Resiliente 24/7)"]
+    CODE --> QA["Validação (Code Review + tsc + oxlint 0 warnings + 1.271 testes + Playwright)"]
+    QA --> PROD["ROTA em Produção / HML (100% Determinístico, sem LLM em Runtime)"]
 ```
 
-### 1.1 Modelos e Ferramentas de IA Utilizados no Ciclo de Engenharia
+### 1.1 Ferramentas de IA Utilizadas no Desenvolvimento
 
-| Ferramenta / Modelo                       | Papel no Desenvolvimento do Projeto ROTA                                                                               | Impacto Técnico Mensurável                                                                    |
-| :---------------------------------------- | :--------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------- |
-| **Google Gemini / Antigravity**           | Arquitetura full-stack, modelagem Prisma/PostGIS, trilha de auditoria LGPD, fluxos de cancelamento e suítes Vitest.    | Aceleração da entrega de módulos complexos com 100% de cobertura nos novos serviços.          |
-| **Anthropic Claude & OpenAI GPT / Codex** | Refinamento de regras de concorrência, revisão de PRs, geração de massa sintética (`seed-demo.ts`) e PWA do motorista. | Identificação preventiva de condições de corrida (_race conditions_) em alocações e reservas. |
-| **GitHub Copilot**                        | Autocompletar contextual em TypeScript, componentes React/Tailwind e tipagens de contratos de API.                     | Padronização de código e redução de boilerplate entre os 10 integrantes da squad.             |
+| Ferramenta / Serviço                      | Papel no Ciclo de Desenvolvimento                                                                                                    | Impacto Técnico Observado                                                                             |
+| :---------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
+| **Google Gemini / Antigravity**           | Estruturação de camadas, modelagem Prisma/PostGIS, fluxos do SVO, cancelamento formal, Trilha de Auditoria LGPD e suítes Vitest.     | Aceleração da implementação de regras complexas com validação completa por testes unitários e de rota. |
+| **Anthropic Claude & OpenAI GPT / Codex** | Revisão de transações concorrentes, massa de dados determinística (`seed-demo.ts`) e lógica offline do PWA do motorista (`IndexedDB`). | Detecção preventiva de condições de corrida (_race conditions_) em alocações, cancelamentos e reservas. |
+| **GitHub Copilot**                        | Autocompletar contextual em TypeScript, componentes React/Tailwind e contratos de validação Zod.                                     | Padronização de código e redução de código repetitivo entre os integrantes da squad.                  |
 
 ---
 
-## 2. Engenharia de Prompt que Sustenta o Core da Aplicação (Critérios 1.2 e 1.4)
+## 2. Prompts Estruturantes do Desenvolvimento (Critérios 1.2 e 1.4)
 
-Todos os prompts estruturantes do sistema estão versionados e rastreados por histórico de commits na pasta [`../prompts/`](../prompts/README.md):
+Os prompts principais que guiaram a construção e o refinamento do sistema estão versionados e rastreados por histórico de commits na pasta [`../prompts/`](../prompts/README.md):
 
 1. **[`PRM-01` — Arquitetura em Camadas e Modelagem Prisma (`v1.0` → `v3.0`)](../prompts/01-arquitetura-e-modelagem.md)**
-   - Define o padrão `Controller -> Service -> Prisma`, validação estrita com `Zod (.strict())`, tratamento padronizado via `HttpError` e bloqueios de concorrência otimista (`versao` / transações atômicas).
+   - Define a separação `Controller -> Service -> Prisma`, validação estrita com `Zod`, tratamento padronizado de erros (`HttpError`) e controle de concorrência transacional.
 2. **[`PRM-02` — Regras Sanitárias do SVO, Capacidade e SLA (`v1.0` → `v4.0`)](../prompts/02-regras-negocio-e-svo.md)**
-   - Formaliza a elegibilidade SVO vs. IML (óbito natural vs. morte violenta), limite físico de `capacidadeMaxima` (4 urnas) nas viaturas SVO, ciclo obrigatório de `DESINFECCAO`, remanejamento operacional e cálculo de SLA sem fabricação de dados legados.
-3. **[`PRM-03` — Qualidade, Testes, Sessão HttpOnly, CSRF e Regressão E2E (`v1.2` → `v3.5`)](../prompts/03-qualidade-testes-e-seguranca.md)**
-   - Sustenta a suíte de **mais de 1.110 testes automatizados** (BackEnd Vitest + FrontEnd Testing Library + Playwright E2E), política de zero warnings no `oxlint --deny-warnings`, cookies `HttpOnly` (`SameSite=Lax`), proteção CSRF e rate limiting com hash SHA-256.
+   - Formaliza a triagem SVO vs. IML, limite físico de `capacidadeMaxima` (4 urnas) nas viaturas SVO, ciclo obrigatório de `DESINFECCAO`, remanejamento operacional e cálculo de SLA.
+3. **[`PRM-03` — Qualidade, Testes, Sessão HttpOnly, CSRF e E2E (`v1.2` → `v3.5`)](../prompts/03-qualidade-testes-e-seguranca.md)**
+   - Sustenta a suíte de **1.271 testes automatizados** (`1.030` Back-End + `241` Front-End), **13 specs E2E em Playwright**, política de zero warnings no `oxlint --deny-warnings`, sessões revogáveis com cookies `HttpOnly`, proteção CSRF e rate limiting.
 4. **[`PRM-04` — Massa Sintética Determinística e Auditoria LGPD (`v1.1` → `v3.0`)](../prompts/04-massa-dados-sinteticos-lgpd.md)**
-   - Garante dados de demonstração 100% fictícios e idempotentes (`seed-demo.ts`) e sanitização recursiva (`sanitizarLgpd`) na Trilha de Auditoria administrativa (`GET /api/v1/auditoria`).
+   - Define o script idempotente `seed-demo.ts` (sem exposição de dados pessoais reais de cidadãos/pacientes) e a sanitização recursiva (`sanitizarLgpd`) na Trilha de Auditoria administrativa (`GET /api/v1/auditoria`).
 5. **[`PRM-05` — PWA do Motorista Offline-First, OSRM/PostGIS e Governança (`v1.0` → `v2.0`)](../prompts/05-pwa-motorista-osrm-e-governanca.md)**
-   - Especifica o diário de bordo mobile com sincronização offline via IndexedDB (`idb`), cálculo de rota OSRM, telemetria PostGIS, gestão de avarias do checklist e relatórios oficiais CSV/PDF (`pdf-lib`).
+   - Especifica o diário operacional mobile com fila offline em IndexedDB (`idb`), mapas MapLibre GL + OSRM/PostGIS, acompanhamento de avarias do checklist e relatórios exportáveis em CSV/PDF (`pdf-lib`).
 
 ---
 
 ## 3. Análise de Custo e Viabilidade Econômica (Critério 2.2)
 
-O Squad 19 realizou o estudo comparativo de custos em duas dimensões: **(A) Custo real no desenvolvimento assistido por IA** e **(B) Estimativa matemática de custo por chamada/token caso um módulo consultivo de IA (LLM) opere em produção na FSPH**.
+### 3.1 Custos Reais de IA e de Operação da Solução
 
-### 3.1 Estudo de Custo por Chamada e Token em Produção (Módulo Consultivo de Triagem SVO)
+| Dimensão                                      | Situação Real no Projeto ROTA                                                                                                        | Custo Recorrente para a FSPH |
+| :-------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- | :--------------------------: |
+| **IA em Produção (chamada / token / usuário)** | Não há APIs de LLM integradas ao runtime da aplicação; todas as regras operacionais rodam de forma determinística no Back-End.       |      **R\$ 0,00 / mês**      |
+| **IA no Processo de Desenvolvimento**         | Ferramentas utilizadas pela equipe (Gemini/Antigravity, Claude, GPT/Codex e GitHub Copilot) em planos individuais/educacionais.      | Absorvido no desenvolvimento |
+| **Mapas e Roteirização Geoespacial**          | Uso de `MapLibre GL` + tiles vetoriais `OpenFreeMap` e motor open-source `OSRM` + `PostGIS`, sem cobrança por requisição de rota.    |  Apenas infra de servidor    |
 
-Cenário avaliado para a FSPH: assistente consultivo para apoiar o atendente na pré-análise textual do relato de ocorrência e na sumarização de relatórios mensais da frota.
+### 3.2 Trade-offs de Custo x Qualidade
 
-- **Modelo de referência para escala pública:** `Gemini 2.5 Flash` / `GPT-4o-mini` (referência média: **US\$ 0,10 / 1M tokens de entrada** e **US\$ 0,40 / 1M tokens de saída**).
-- **Volumetria operacional estimada na FSPH:**
-  - ~30 chamados SVO/dia $\rightarrow$ **900 chamados/mês**.
-  - ~70 solicitações administrativas e análises de avaria/dia $\rightarrow$ **2.100 operações/mês**.
-  - **Total:** **3.000 chamadas/mês** (~100 chamadas/dia).
-- **Consumo médio por chamada:** `500 tokens de entrada` (system prompt + relato/dados) e `200 tokens de saída` (JSON estruturado).
+- **Código determinístico + OSRM/PostGIS vs. APIs pagas por requisição:** Manter as regras de alocação, conflito de agenda, biossegurança e roteirização em código TypeScript determinístico e ferramentas open-source elimina latência de inferência externa, evita custos variáveis em dólar por token ou por chamada de mapa e assegura comportamento 100% reproduzível.
+- **Contrapartida de engenharia:** Essa escolha exige especificação cuidadosa e alta cobertura de testes automatizados para cada regra de negócio — exatamente a frente em que o uso de IA no desenvolvimento trouxe o maior retorno de produtividade para a equipe.
 
-| Métrica                          | Fórmula / Cálculo Mensal                     |           Volume Mensal            |          Custo Mensal (USD)          |        Custo Mensal Estimado (BRL)*         |
-| :------------------------------- | :------------------------------------------- | :--------------------------------: | :----------------------------------: | :-----------------------------------------: |
-| **Tokens de Entrada (Input)**    | $3.000 \times 500\text{ tokens}$             |     $1.500.000\text{ tokens}$      |         $\text{US\$ } 0,15$          |             $\text{R\$ } 0,87$              |
-| **Tokens de Saída (Output)**     | $3.000 \times 200\text{ tokens}$             |      $600.000\text{ tokens}$       |         $\text{US\$ } 0,24$          |             $\text{R\$ } 1,39$              |
-| **Custo por Chamada Individual** | $(500 \times 0,10 + 200 \times 0,40) / 10^6$ |      $700\text{ tokens/req}$       |        $\text{US\$ } 0,00013$        |            $\text{R\$ } 0,00075$            |
-| **Total Mensal (FSPH Inteira)**  | $\text{Input} + \text{Output}$               | **$2,1\text{ milhões de tokens}$** | **$\text{US\$ } 0,39 / \text{mês}$** | **$\approx \text{R\$ } 2,26 / \text{mês}$** |
+### 3.3 Viabilidade Econômica em Escala de Produção
 
-_\*Cotação de referência: $\text{US\$ } 1,00 = \text{R\$ } 5,80$._
-
-### 3.2 Trade-offs de Custo x Qualidade e Viabilidade em Escala Pública
-
-1. **Zero Custo Recorrente de Tokens no Core Determinístico Atual:**
-   - Como as regras de alocação, conflito de agenda, cálculo de rota (via container OSRM próprio + PostGIS) e triagem sanitária foram compiladas em código TypeScript determinístico durante a engenharia, o **custo variável de API de IA em tempo de execução para a FSPH hoje é R\$ 0,00/mês**.
-2. **Previsibilidade Orçamentária para Órgão Público:**
-   - Em órgãos públicos estaduais, contratações variáveis em dólar por token exigem processos licitatórios complexos e tetos rígidos (rate limiting de cota). Nossa arquitetura garante operação plena sem dependência de faturamento externo por requisição.
-3. **Viabilidade em Caso de Expansão Consultiva:**
-   - Caso a FSPH opte futuramente por habilitar um copiloto consultivo de relatórios/triagem, o custo de **~R\$ 2,26/mês** para 3.000 chamadas (ou menos de **R\$ 30,00/ano**) comprova viabilidade econômica absoluta mesmo se o volume estadual crescer 10x.
+Para um órgão público estadual como a FSPH, não depender de faturamento variável internacional (por token de LLM ou por requisição de API de mapas) simplifica a sustentabilidade orçamentária e evita entraves administrativos e licitatórios. O crescimento do número de usuários, viagens ou chamados do SVO impacta apenas o dimensionamento convencional de banco PostgreSQL/PostGIS e servidor web/OSRM, podendo operar em nuvem enxuta ou na infraestrutura própria do Estado.
 
 ---
 
 ## 4. Limites, Garantia de Qualidade e Aprendizados (Critério 2.3)
 
-### 4.1 "E se a IA falhasse?" — Resiliência Operacional
+### 4.1 "E se a IA falhasse?"
 
-- **Na Operação da FSPH:** Como o runtime do ROTA não depende de disponibilidade de provedores externos de LLM (OpenAI/Google/Anthropic) para aprovar uma viagem ou despachar uma viatura do SVO, **uma queda global em APIs de IA tem impacto zero na operação hospitalar e de remoção de óbitos**. Para falhas de rede móvel em campo, o PWA do motorista conta com persistência offline via **IndexedDB** (`FrontEnd/src/features/motorista/offline.ts`).
-- **No Desenvolvimento:** Quando um modelo de IA gerou código com falhas de regra de negócio, race conditions ou violações de lint (documentadas em [`PROMPTS_QUE_FALHARAM.md`](PROMPTS_QUE_FALHARAM.md)), o pipeline automatizado barrou a integração antes do merge na `master`.
+- **Na Operação em Produção:** Como o ROTA não depende de provedores externos de IA para funcionar, qualquer queda na OpenAI, Anthropic ou Google tem **impacto zero** sobre a frota administrativa e o atendimento do SVO. Para falhas de conectividade ou do serviço OSRM em campo, o back-end possui fallback geodésico e o PWA do motorista persiste comandos e coordenadas localmente via **IndexedDB** (`FrontEnd/src/features/motorista/offline.ts`).
+- **No Ciclo de Desenvolvimento:** Erros ou alucinações gerados por IA durante a escrita de código foram contidos antes do merge na `master` pelas verificações automatizadas do CI e pela revisão humana em Pull Requests (casos detalhados em [`PROMPTS_QUE_FALHARAM.md`](PROMPTS_QUE_FALHARAM.md)).
 
-### 4.2 O que a Equipe Deixou de Delegar à IA por Não Ser Confiável o Suficiente
+### 4.2 O que a Equipe Deixou de Delegar à IA
 
-1. **Decisão Autônoma SVO vs. IML:** Uma alucinação classificando um óbito com suspeita de violência como "morte natural" geraria crime de obstrução pericial e grave violação legal. A decisão final na triagem é obrigatoriamente **humana (`ATENDENTE SVO` e `GESTOR`)**, apoiada por validações determinísticas.
-2. **Despacho de Viaturas sem Desinfecção ou Acima da Capacidade:** Nunca permitimos heurísticas flexíveis de IA para "otimizar rota" ignorando o status `DESINFECCAO` ou o limite de 4 urnas da viatura.
-3. **Autorização de Acesso (RBAC) e Criptografia:** Verificações de permissão, revogação de sessão (`auth_sessoes`), validação de token CSRF e mascaramento LGPD são executados por algoritmos determinísticos auditáveis.
-4. **Exposição de Dados Reais à IA:** Nenhum dado real de cidadãos, servidores ou falecidos da FSPH foi enviado a prompts de LLMs externos.
+1. **Triagem SVO vs. IML:** Decidir se um óbito é natural ou se há indício de violência/causa externa possui implicação legal e pericial. A triagem e a aprovação permanecem 100% humanas (`SVO` e `GESTOR`).
+2. **Alocação Probabilística e Biossegurança:** Separação de frotas, limite de capacidade das viaturas, bloqueio automático em `DESINFECCAO` e conflito de agenda são garantidos por regras determinísticas e locks no banco de dados.
+3. **Autenticação, RBAC e Concorrência:** Sessões `HttpOnly`, proteção `CSRF`, rate limiting e transações concorrentes foram revisados manualmente e protegidos por testes específicos.
+4. **Uso de Dados Reais em Prompts (LGPD):** Nenhum dado pessoal real de pacientes, falecidos ou servidores foi enviado a ferramentas de IA.
 
 ### 4.3 Processo de Garantia de Qualidade dos Outputs de IA
 
-Todo artefato gerado com apoio de IA passou por **4 barreiras obrigatórias** antes de entrar na `master`:
+Todo código produzido com apoio de IA passou por **4 camadas obrigatórias** antes de chegar à branch `master`:
 
-1. **Checagem Estrita de Tipos (`tsc -p tsconfig.test.json`)**: Zero uso de `any` ou `@ts-ignore`.
-2. **Linter com Tolerância Zero (`oxlint --deny-warnings`)**: Qualquer warning em `BackEnd` ou `FrontEnd` reprova imediatamente o CI.
-3. **Suíte Automatizada (Vitest + Testing Library + Playwright)**: Mais de **1.110 testes automatizados** validando regras unitárias, contratos HTTP, componentes React e regressão E2E em contêineres ([`MATRIZ_QA_EXPLORATORIA.md`](MATRIZ_QA_EXPLORATORIA.md)).
-4. **Revisão Humana por Pares em Pull Requests**: Inspeção manual de segurança, aderência ao domínio da FSPH e testes exploratórios documentados em [`RELATORIO_QA_REGRESSAO_2026-11-17.md`](RELATORIO_QA_REGRESSAO_2026-11-17.md).
+1. **Checagem Estrita de Tipos (`tsc -p tsconfig.test.json`)** no Back-End e Front-End;
+2. **Análise Estática com Tolerância Zero (`oxlint --deny-warnings`)**: `0 warnings` e `0 errors` em **334 arquivos** (`161` Back-End + `173` Front-End);
+3. **Suíte Automatizada no CI (GitHub Actions)**: **1.271 testes passando** (`1.030` testes no Back-End em 56 arquivos + `241` testes no Front-End em 39 arquivos), além de **13 specs E2E com Playwright** (incluindo testes em contêineres Docker para dupla alocação, segurança, proxy e portal externo SVO);
+4. **Code Review Humano em Pull Requests e Auditoria Exploratória** simulando todos os perfis de acesso do sistema (`ADMIN`, `GESTOR`, `SVO`, `MOTORISTA`, `SOLICITANTE` e `EXTERNO`).

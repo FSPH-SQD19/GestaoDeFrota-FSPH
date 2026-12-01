@@ -14,7 +14,7 @@
 - **Como Foi Ajustado (Prompt Engineering & Guardrails):**
   Aplicamos **Restrições Negativas Explícitas (_Negative Constraints_)** e especificação de máquina de estados no prompt (`PRM-02 v3.5`): exigimos verificação determinística `veiculo.tipoFrota === "SVO"`, bloqueio de status `DESINFECCAO | MANUTENCAO | INATIVO`, contagem transacional de ordens ativas `< veiculo.capacidadeMaxima` (4) e transição automática para `DESINFECCAO` ao concluir a última entrega no SVO.
 - **Como a Equipe Validou o Output:**
-  Criamos testes unitários e de fluxo HTTP (`BackEnd/tests/unit/service/svo_s.test.ts` e `svo_fluxo_r.test.ts`) além do cenário E2E `SVO-04` ([`docs/evidencias/qa/2026-11-17/SVO-04/execucao.md`](evidencias/qa/2026-11-17/SVO-04/execucao.md)), comprovando o bloqueio `400/409` ao tentar alocar viatura em desinfecção ou acima da capacidade e a liberação somente após confirmar a higienização.
+  Criamos testes unitários e de fluxo HTTP (`BackEnd/tests/unit/service/svo_s.test.ts` e `svo_fluxo_r.test.ts`) além da suíte E2E (`FrontEnd/tests/e2e/docker/svo-regressao.spec.ts`), comprovando o bloqueio `400/409` ao tentar alocar viatura em desinfecção ou acima da capacidade e a liberação somente após confirmar a higienização.
 
 ---
 
@@ -40,4 +40,4 @@
 - **Como Foi Ajustado (Prompt Engineering & Guardrails):**
   Incluímos no prompt `PRM-03 v3.0` a restrição: _"O código deve passar com 0 warnings em `oxlint --deny-warnings`. Nunca invoque `setState` síncrono no topo de `useEffect`; derive estados de carregamento por chave de revisão/sessão ou controle respostas obsoletas com flag `mounted` / ref de requisição"_.
 - **Como a Equipe Validou o Output:**
-  Validação automática no GitHub Actions (`npm run lint` com `0 warnings and 0 errors` em 280+ arquivos BackEnd e FrontEnd) e suíte de testes de interface (`NotificacoesDropdown.test.tsx`, `DashboardPage.test.tsx`).
+  Validação automática no GitHub Actions (`npm run lint` com `0 warnings and 0 errors` em 334 arquivos BackEnd e FrontEnd) e suíte de testes de interface (`NotificacoesDropdown.test.tsx`, `DashboardPage.test.tsx`).
