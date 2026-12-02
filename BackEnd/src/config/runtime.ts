@@ -12,6 +12,9 @@ export type WorkerRuntime = {
   driverPwaEnabled?: string;
   osrmUrl?: string;
   osrmToken?: string;
+  resendApiKey?: string;
+  passwordResetFrom?: string;
+  frontendUrl?: string;
 };
 const requests = new AsyncLocalStorage<WorkerRuntime>();
 export const getWorkerRuntime = () => requests.getStore();

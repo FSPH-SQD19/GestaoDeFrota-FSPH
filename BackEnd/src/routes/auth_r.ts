@@ -1,19 +1,31 @@
 import { Router } from "express";
 import { revokeSession } from "../service/session_s";
 import { issueCsrf, cookieOptions, sessionCookieName } from "../middleware/session_http";
-import { limitExternalSignup, limitLogin, limitPasswordChange } from "../middleware/login_limit";
+import {
+  limitExternalSignup,
+  limitLogin,
+  limitPasswordChange,
+  limitPasswordRecovery,
+} from "../middleware/login_limit";
 import { loginController } from "../controller/auth_c";
 import {
   cadastrarUsuarioExternoController,
   obterMeuPerfilExternoController,
 } from "../controller/auth_externo_c";
-import { alterarSenhaController, redefinirSenhaAdminController } from "../controller/senha_c";
+import {
+  alterarSenhaController,
+  redefinirSenhaAdminController,
+  redefinirSenhaComTokenController,
+  solicitarRecuperacaoSenhaController,
+} from "../controller/senha_c";
 import { authenticate, requireRole, usuarioAutenticado } from "../middleware/http_m";
 
 const router = Router();
 
 router.get("/csrf", issueCsrf);
 router.post("/login", limitLogin, loginController);
+router.post("/recuperar-senha", limitPasswordRecovery, solicitarRecuperacaoSenhaController);
+router.post("/redefinir-senha", limitPasswordRecovery, redefinirSenhaComTokenController);
 router.post("/cadastro-externo", limitExternalSignup, cadastrarUsuarioExternoController);
 router.get("/externo/me", authenticate, requireRole("EXTERNO"), obterMeuPerfilExternoController);
 router.post("/logout", authenticate, async (_req, res) => {

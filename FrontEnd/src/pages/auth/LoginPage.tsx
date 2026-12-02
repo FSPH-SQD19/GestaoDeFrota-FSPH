@@ -144,7 +144,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigateToForgot }) => {
               onClick={onNavigateToForgot}
               className="text-xs text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
             >
-              Está com problemas para acessar o sistema?
+              Recuperar senha
             </button>
             <a
               href="/portal-svo"

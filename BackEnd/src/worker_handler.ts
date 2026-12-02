@@ -10,6 +10,9 @@ export interface WorkerBindings {
   DRIVER_PWA_ENABLED?: string;
   OSRM_URL?: string;
   OSRM_TOKEN?: string;
+  RESEND_API_KEY?: string;
+  PASSWORD_RESET_FROM?: string;
+  FRONTEND_URL?: string;
 }
 export interface WorkerContext {
   waitUntil(promise: Promise<unknown>): void;
@@ -35,6 +38,9 @@ export function createWorkerHandler(
           driverPwaEnabled: env.DRIVER_PWA_ENABLED,
           osrmUrl: env.OSRM_URL,
           osrmToken: env.OSRM_TOKEN,
+          resendApiKey: env.RESEND_API_KEY,
+          passwordResetFrom: env.PASSWORD_RESET_FROM,
+          frontendUrl: env.FRONTEND_URL,
           issuer: env.JWT_ISSUER || "fsph-frota-api-hml",
           audience: env.JWT_AUDIENCE || "fsph-frota-web-hml",
         },
