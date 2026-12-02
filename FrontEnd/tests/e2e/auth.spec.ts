@@ -28,7 +28,7 @@ test("exibe o login e permite solicitar recuperação de senha", async ({ page }
       },
     }),
   );
-  await page.getByLabel("E-mail", { exact: true }).fill("teste@fsph.se.gov.br");
+  await page.getByRole("textbox", { name: "E-mail" }).fill("teste@fsph.se.gov.br");
   const requestPromise = page.waitForRequest("**/api/v1/auth/recuperar-senha");
   await page.getByRole("button", { name: "Enviar link de recuperação" }).click();
   const request = await requestPromise;
