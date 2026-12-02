@@ -79,29 +79,48 @@ export async function solicitarRecuperacaoSenha(emailRecebido: unknown): Promise
 
   const email = parse.data.toLowerCase();
   validarConfigRecuperacao();
-  const usuario = await prisma.usuario.findUnique({
-    where: { email },
-    select: { id: true, email: true, ativo: true },
-  });
-  if (!usuario?.ativo) return;
 
-  const token = randomBytes(32).toString("base64url");
-  const tokenHash = createHash("sha256").update(token).digest("hex");
-  await prisma.tokenRecuperacaoSenha.deleteMany({ where: { usuarioId: usuario.id } });
-  await prisma.tokenRecuperacaoSenha.create({
-    data: {
-      usuarioId: usuario.id,
-      tokenHash,
-      expiraEm: new Date(Date.now() + TEMPO_TOKEN_MS),
-    },
-  });
+  const tarefa = processarSolicitacaoRecuperacao(email);
+  const agendar = getWorkerRuntime()?.waitUntil;
+  if (agendar) {
+    agendar(tarefa);
+  } else {
+    void tarefa.catch((erro) => {
+      console.error("Não foi possível processar a recuperação de senha.", erro);
+    });
+  }
+}
 
+async function processarSolicitacaoRecuperacao(email: string): Promise<void> {
+  let tokenHash: string | undefined;
   try {
+    const usuario = await prisma.usuario.findUnique({
+      where: { email },
+      select: { id: true, email: true, ativo: true },
+    });
+    if (!usuario?.ativo) return;
+
+    const token = randomBytes(32).toString("base64url");
+    tokenHash = createHash("sha256").update(token).digest("hex");
+    await prisma.tokenRecuperacaoSenha.deleteMany({ where: { usuarioId: usuario.id } });
+    await prisma.tokenRecuperacaoSenha.create({
+      data: {
+        usuarioId: usuario.id,
+        tokenHash,
+        expiraEm: new Date(Date.now() + TEMPO_TOKEN_MS),
+      },
+    });
+
     await enviarLinkRecuperacao(usuario.email, token);
   } catch (erro) {
-    await prisma.tokenRecuperacaoSenha.deleteMany({ where: { tokenHash } });
-    // Não revelar se a conta existe nem expor dados do provedor no log.
-    console.error("Não foi possível enviar e-mail de recuperação de senha.", erro);
+    if (tokenHash) {
+      try {
+        await prisma.tokenRecuperacaoSenha.deleteMany({ where: { tokenHash } });
+      } catch (erroAoLimpar) {
+        console.error("Não foi possível invalidar o token de recuperação.", erroAoLimpar);
+      }
+    }
+    console.error("Não foi possível processar a recuperação de senha.", erro);
   }
 }
 

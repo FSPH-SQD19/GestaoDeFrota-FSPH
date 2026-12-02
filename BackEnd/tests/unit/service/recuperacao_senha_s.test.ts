@@ -85,6 +85,7 @@ describe("recuperação de senha", () => {
   it("guarda somente o hash do token e envia link com resposta genérica", async () => {
     await solicitarRecuperacaoSenha(usuario.email);
 
+    await vi.waitFor(() => expect(mocks.send).toHaveBeenCalledOnce());
     expect(mocks.tokenCreate).toHaveBeenCalledOnce();
     const registro = mocks.tokenCreate.mock.calls[0][0].data;
     expect(registro.tokenHash).toMatch(/^[a-f0-9]{64}$/);
@@ -103,6 +104,7 @@ describe("recuperação de senha", () => {
     mocks.userFindUnique.mockResolvedValue(null);
 
     await expect(solicitarRecuperacaoSenha(usuario.email)).resolves.toBeUndefined();
+    await vi.waitFor(() => expect(mocks.userFindUnique).toHaveBeenCalledOnce());
     expect(mocks.tokenCreate).not.toHaveBeenCalled();
     expect(mocks.send).not.toHaveBeenCalled();
   });

@@ -15,6 +15,7 @@ export type WorkerRuntime = {
   resendApiKey?: string;
   passwordResetFrom?: string;
   frontendUrl?: string;
+  waitUntil?: (promise: Promise<unknown>) => void;
 };
 const requests = new AsyncLocalStorage<WorkerRuntime>();
 export const getWorkerRuntime = () => requests.getStore();
