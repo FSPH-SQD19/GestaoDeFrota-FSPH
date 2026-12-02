@@ -21,11 +21,87 @@ import { RegistrarChamadoModal } from "./RegistrarChamadoModal";
 import { TriagemChamadoModal } from "./TriagemChamadoModal";
 import { OrdemColetaModal } from "./OrdemColetaModal";
 import { DetalhesChamadoModal } from "./DetalhesChamadoModal";
+import { TriagemExternaSvo } from "./TriagemExternaSvo";
 import { proximaEtapaColeta } from "./svoApresentacao";
 
 type ModalSvo = "REGISTRO" | "TRIAGEM" | "ORDEM" | "DETALHE" | null;
 
+const abasSvo = [
+  { id: "operacao", rotulo: "Operação e chamados" },
+  { id: "externas", rotulo: "Solicitações externas" },
+] as const;
+
 export function SvoPage() {
+  const { user } = useAuth();
+  const [aba, setAba] = useState<(typeof abasSvo)[number]["id"]>("operacao");
+
+  if (!user?.roles.includes("SVO")) return <OperacaoSvo />;
+
+  return (
+    <div className="space-y-5">
+      <div
+        role="tablist"
+        aria-label="Áreas do SVO"
+        className="flex flex-wrap gap-2 border-b border-slate-200"
+      >
+        {abasSvo.map(({ id, rotulo }) => (
+          <button
+            key={id}
+            id={`svo-aba-${id}`}
+            type="button"
+            role="tab"
+            aria-controls={`svo-painel-${id}`}
+            aria-selected={aba === id}
+            tabIndex={aba === id ? 0 : -1}
+            onClick={() => setAba(id)}
+            onKeyDown={(event) => {
+              const proxima =
+                event.key === "Home"
+                  ? "operacao"
+                  : event.key === "End"
+                    ? "externas"
+                    : ["ArrowLeft", "ArrowRight"].includes(event.key)
+                      ? id === "operacao"
+                        ? "externas"
+                        : "operacao"
+                      : null;
+              if (!proxima) return;
+              event.preventDefault();
+              setAba(proxima);
+              document.getElementById(`svo-aba-${proxima}`)?.focus();
+            }}
+            className={cn(
+              "min-h-11 rounded-t-lg border-b-2 px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-slate-900",
+              aba === id
+                ? "border-slate-900 text-slate-900"
+                : "border-transparent text-slate-600 hover:bg-slate-50",
+            )}
+          >
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      <section
+        id="svo-painel-operacao"
+        role="tabpanel"
+        aria-labelledby="svo-aba-operacao"
+        hidden={aba !== "operacao"}
+      >
+        {aba === "operacao" && <OperacaoSvo />}
+      </section>
+      <section
+        id="svo-painel-externas"
+        role="tabpanel"
+        aria-labelledby="svo-aba-externas"
+        hidden={aba !== "externas"}
+      >
+        {aba === "externas" && <TriagemExternaSvo />}
+      </section>
+    </div>
+  );
+}
+
+function OperacaoSvo() {
   const { user } = useAuth();
   const somenteExterno = ehSolicitanteExternoSvo(user?.roles);
   const dados = useSvoDados({ somenteExterno });

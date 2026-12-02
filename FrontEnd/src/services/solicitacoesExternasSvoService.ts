@@ -23,6 +23,7 @@ export interface SolicitacaoExternaSvo {
   status: StatusSolicitacaoExternaSvo;
   nomeSolicitante?: string | null;
   contato?: string | null;
+  contatoEmail?: string | null;
   enderecoOcorrencia?: string | null;
   localOcorrencia?: string | null;
   descricao?: string | null;
@@ -78,6 +79,7 @@ const solicitacaoSchema = z
     status: statusSchema,
     nomeSolicitante: z.string().nullable().optional(),
     contato: z.string().nullable().optional(),
+    contatoEmail: z.string().nullable().optional(),
     enderecoOcorrencia: z.string().nullable().optional(),
     localOcorrencia: z.string().nullable().optional(),
     descricao: z.string().nullable().optional(),
@@ -103,6 +105,51 @@ const paginaSchema = z
     }),
   })
   .passthrough();
+
+export type FilaTriagemSvo = "AGUARDANDO_TRIAGEM" | "AGUARDANDO_COMPLEMENTACAO";
+export type DecisaoTriagemSvo = "ENCAMINHAR" | "SOLICITAR_COMPLEMENTACAO" | "RECUSAR";
+
+export async function listarFilaTriagemSvo(
+  estado: FilaTriagemSvo,
+  page: number,
+  signal: AbortSignal,
+  pageSize = 10,
+): Promise<PaginaSolicitacoesExternasSvo> {
+  const { data } = await api.get<unknown>(`${BASE}/triagem`, {
+    params: { estado, page, pageSize },
+    signal,
+  });
+  const fila = paginaSchema.safeParse(data);
+  if (!fila.success) throw new Error("A resposta da fila não pôde ser lida. Tente atualizar.");
+  return fila.data;
+}
+
+export async function obterDetalheTriagemSvo(
+  id: string,
+  signal: AbortSignal,
+): Promise<SolicitacaoExternaSvo> {
+  const { data } = await api.get<unknown>(`${BASE}/triagem/${encodeURIComponent(id)}`, { signal });
+  const detalhe = solicitacaoSchema.safeParse(data);
+  if (!detalhe.success || detalhe.data.id !== id) {
+    throw new Error("O detalhe da solicitação não pôde ser lido. Tente abrir novamente.");
+  }
+  return detalhe.data;
+}
+
+export async function registrarTriagemSvo(
+  id: string,
+  decisao: DecisaoTriagemSvo,
+  justificativa?: string,
+) {
+  const { data } = await api.patch<{ mensagem: string }>(
+    `${BASE}/${encodeURIComponent(id)}/triagem`,
+    {
+      decisao,
+      justificativa,
+    },
+  );
+  return data.mensagem;
+}
 
 export async function listarSolicitacoesExternasSvoGestor(
   page = 1,

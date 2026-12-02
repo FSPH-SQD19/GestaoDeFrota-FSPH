@@ -1,8 +1,9 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../helpers/auth";
 import { setTestRoles } from "../../helpers/authState";
+import type { UserRole } from "../../../src/types/auth";
 import { SvoPage } from "../../../src/pages/svo/SvoPage";
 import type {
   ChamadoSvo,
@@ -12,6 +13,14 @@ import type {
   PaginaChamadosSvo,
   ViaturaSvo,
 } from "../../../src/services/svo";
+
+const triagemMocks = vi.hoisted(() => ({
+  listarFilaTriagemSvo: vi.fn(),
+  obterDetalheTriagemSvo: vi.fn(),
+  registrarTriagemSvo: vi.fn(),
+}));
+
+vi.mock("../../../src/services/solicitacoesExternasSvoService", () => triagemMocks);
 
 const svosMocks = vi.hoisted(() => ({
   obterIndicadoresSvo: vi.fn(),
@@ -122,8 +131,8 @@ const ESCALAS_BASE: EscalaSvo[] = [
   },
 ];
 
-function renderSvoPage() {
-  setTestRoles(["SVO"]);
+function renderSvoPage(roles: UserRole[] = ["SVO"]) {
+  setTestRoles(roles);
   return render(
     <AuthProvider>
       <SvoPage />
@@ -317,6 +326,86 @@ describe("SvoPage (integrada à API real)", () => {
   afterEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
+  });
+
+  it.each([
+    ["SOLICITAR_COMPLEMENTACAO", "Complementação solicitada."],
+    ["RECUSAR", "Solicitação recusada."],
+    ["ENCAMINHAR", "Solicitação encaminhada ao gestor."],
+  ])("abre o detalhe da API e registra %s na aba externa", async (decisao, mensagem) => {
+    const user = userEvent.setup();
+    const item = { id: "externa-1", protocolo: "EXT-001", status: "AGUARDANDO_TRIAGEM" };
+    let registrada = false;
+    triagemMocks.listarFilaTriagemSvo.mockImplementation(async (estado: string) => {
+      const data = !registrada && estado === "AGUARDANDO_TRIAGEM" ? [item] : [];
+      return { data, meta: { total: data.length, totalPages: data.length } };
+    });
+    triagemMocks.obterDetalheTriagemSvo.mockResolvedValue({
+      ...item,
+      descricao: "Relato completo da ocorrência",
+    });
+    triagemMocks.registrarTriagemSvo.mockImplementation(async () => {
+      registrada = true;
+      return mensagem;
+    });
+
+    renderSvoPage();
+    expect(triagemMocks.listarFilaTriagemSvo).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("tab", { name: "Solicitações externas" }));
+    expect(screen.queryByRole("button", { name: "Registrar chamado" })).not.toBeInTheDocument();
+    const filtros = within(screen.getByRole("group", { name: "Filtrar fila de triagem" }));
+    expect(
+      await within(filtros.getByRole("button", { name: /Aguardando triagem/ })).findByText("1"),
+    ).toBeVisible();
+    await user.click(await screen.findByRole("button", { name: /EXT-001/ }));
+    expect(await screen.findByText("Relato completo da ocorrência")).toBeVisible();
+    expect(triagemMocks.obterDetalheTriagemSvo).toHaveBeenCalledWith(
+      item.id,
+      expect.any(AbortSignal),
+    );
+    await user.selectOptions(screen.getByRole("combobox", { name: "Decisão" }), decisao);
+    await user.type(screen.getByLabelText(/Justificativa interna/), "Avaliação da atendente.");
+    await user.click(screen.getByRole("button", { name: "Registrar triagem" }));
+    expect(triagemMocks.registrarTriagemSvo).toHaveBeenCalledExactlyOnceWith(
+      item.id,
+      decisao,
+      "Avaliação da atendente.",
+    );
+    expect(await screen.findByText(`EXT-001 · ${mensagem}`)).toBeVisible();
+    expect(await screen.findByText("Nenhuma solicitação nesta fila.")).toBeVisible();
+  });
+
+  it("fecha o detalhe e atualiza a fila em caso de conflito de triagem", async () => {
+    const user = userEvent.setup();
+    const item = { id: "externa-2", protocolo: "EXT-002", status: "AGUARDANDO_TRIAGEM" };
+    let alterada = false;
+    triagemMocks.listarFilaTriagemSvo.mockImplementation(async (estado: string) => {
+      const data = !alterada && estado === "AGUARDANDO_TRIAGEM" ? [item] : [];
+      return { data, meta: { total: data.length, totalPages: data.length } };
+    });
+    triagemMocks.obterDetalheTriagemSvo.mockResolvedValue(item);
+    triagemMocks.registrarTriagemSvo.mockImplementation(async () => {
+      alterada = true;
+      throw Object.assign(new Error("Conflito"), { isAxiosError: true, response: { status: 409 } });
+    });
+    renderSvoPage();
+    const operacao = screen.getByRole("tab", { name: "Operação e chamados" });
+    operacao.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Solicitações externas" })).toHaveFocus();
+    await user.click(await screen.findByRole("button", { name: /EXT-002/ }));
+    await user.click(await screen.findByRole("button", { name: "Registrar triagem" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "A solicitação mudou ou saiu da fila",
+    );
+    expect(await screen.findByText("Nenhuma solicitação nesta fila.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Registrar triagem" })).not.toBeInTheDocument();
+  });
+
+  it("não abre a fila externa para um administrador sem perfil SVO", () => {
+    renderSvoPage(["ADMIN"]);
+    expect(screen.queryByRole("tab", { name: "Solicitações externas" })).not.toBeInTheDocument();
+    expect(triagemMocks.listarFilaTriagemSvo).not.toHaveBeenCalled();
   });
 
   it("mantém o filtro atual utilizável sem travar o carregamento", async () => {
