@@ -80,7 +80,14 @@ const AppContent: React.FC = () => {
     return () => window.removeEventListener(EVENTO_SESSAO_PORTAL_EXPIRADA, avisar);
   }, []);
 
-  const [authView, setAuthView] = useState<"login" | "forgot">("login");
+  const resetToken = new URLSearchParams(window.location.search).get("resetToken");
+  const [authView, setAuthView] = useState<"login" | "forgot">(() =>
+    resetToken ? "forgot" : "login",
+  );
+  const voltarAoLogin = () => {
+    window.history.replaceState({}, "", window.location.pathname);
+    setAuthView("login");
+  };
   const [activeTab, setActiveTab] = useState<TabId>(() =>
     window.location.pathname === "/motorista" && roles.includes("MOTORISTA")
       ? "viagens"
@@ -123,6 +130,10 @@ const AppContent: React.FC = () => {
     );
   }
 
+  if (resetToken) {
+    return <ForgotPasswordPage token={resetToken} onBackToLogin={voltarAoLogin} />;
+  }
+
   // Visualização de telas não autenticadas (Login / Esqueci a Senha)
   if (!isAuthenticated) {
     if (noPortal || sessaoPortalExpirada) {
@@ -135,7 +146,7 @@ const AppContent: React.FC = () => {
       );
     }
     if (authView === "forgot") {
-      return <ForgotPasswordPage onBackToLogin={() => setAuthView("login")} />;
+      return <ForgotPasswordPage onBackToLogin={voltarAoLogin} />;
     }
     return <LoginPage onNavigateToForgot={() => setAuthView("forgot")} />;
   }
