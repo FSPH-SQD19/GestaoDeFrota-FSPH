@@ -25,11 +25,11 @@ flowchart TD
 
 ### 1.1 Ferramentas de IA Utilizadas no Desenvolvimento
 
-| Ferramenta / Serviço                      | Papel no Ciclo de Desenvolvimento                                                                                                    | Impacto Técnico Observado                                                                             |
-| :---------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
-| **Google Gemini / Antigravity**           | Estruturação de camadas, modelagem Prisma/PostGIS, fluxos do SVO, cancelamento formal, Trilha de Auditoria LGPD e suítes Vitest.     | Aceleração da implementação de regras complexas com validação completa por testes unitários e de rota. |
+| Ferramenta / Serviço                      | Papel no Ciclo de Desenvolvimento                                                                                                      | Impacto Técnico Observado                                                                               |
+| :---------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
+| **Google Gemini / Antigravity**           | Estruturação de camadas, modelagem Prisma/PostGIS, fluxos do SVO, cancelamento formal, Trilha de Auditoria LGPD e suítes Vitest.       | Aceleração da implementação de regras complexas com validação completa por testes unitários e de rota.  |
 | **Anthropic Claude & OpenAI GPT / Codex** | Revisão de transações concorrentes, massa de dados determinística (`seed-demo.ts`) e lógica offline do PWA do motorista (`IndexedDB`). | Detecção preventiva de condições de corrida (_race conditions_) em alocações, cancelamentos e reservas. |
-| **GitHub Copilot**                        | Autocompletar contextual em TypeScript, componentes React/Tailwind e contratos de validação Zod.                                     | Padronização de código e redução de código repetitivo entre os integrantes da squad.                  |
+| **GitHub Copilot**                        | Autocompletar contextual em TypeScript, componentes React/Tailwind e contratos de validação Zod.                                       | Padronização de código e redução de código repetitivo entre os integrantes da squad.                    |
 
 ---
 
@@ -54,11 +54,11 @@ Os prompts principais que guiaram a construção e o refinamento do sistema est�
 
 ### 3.1 Custos Reais de IA e de Operação da Solução
 
-| Dimensão                                      | Situação Real no Projeto ROTA                                                                                                        | Custo Recorrente para a FSPH |
-| :-------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- | :--------------------------: |
-| **IA em Produção (chamada / token / usuário)** | Não há APIs de LLM integradas ao runtime da aplicação; todas as regras operacionais rodam de forma determinística no Back-End.       |      **R\$ 0,00 / mês**      |
-| **IA no Processo de Desenvolvimento**         | Ferramentas utilizadas pela equipe (Gemini/Antigravity, Claude, GPT/Codex e GitHub Copilot) em planos individuais/educacionais.      | Absorvido no desenvolvimento |
-| **Mapas e Roteirização Geoespacial**          | Uso de `MapLibre GL` + tiles vetoriais `OpenFreeMap` e motor open-source `OSRM` + `PostGIS`, sem cobrança por requisição de rota.    |  Apenas infra de servidor    |
+| Dimensão                                       | Situação Real no Projeto ROTA                                                                                                     | Custo Recorrente para a FSPH |
+| :--------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------- | :--------------------------: |
+| **IA em Produção (chamada / token / usuário)** | Não há APIs de LLM integradas ao runtime da aplicação; todas as regras operacionais rodam de forma determinística no Back-End.    |      **R\$ 0,00 / mês**      |
+| **IA no Processo de Desenvolvimento**          | Ferramentas utilizadas pela equipe (Gemini/Antigravity, Claude, GPT/Codex e GitHub Copilot) em planos individuais/educacionais.   | Absorvido no desenvolvimento |
+| **Mapas e Roteirização Geoespacial**           | Uso de `MapLibre GL` + tiles vetoriais `OpenFreeMap` e motor open-source `OSRM` + `PostGIS`, sem cobrança por requisição de rota. |   Apenas infra de servidor   |
 
 ### 3.2 Trade-offs de Custo x Qualidade
 

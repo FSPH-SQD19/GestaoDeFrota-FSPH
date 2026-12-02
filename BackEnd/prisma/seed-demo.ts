@@ -581,9 +581,19 @@ const VEICULOS_FSPH: Array<{
 
 const accounts = [
   { key: "admin", nome: "Administrador FSPH", perfil: "ADMIN", setor: "TI / Governança FSPH" },
-  { key: "gestor", nome: "Vitor — Gestor de Frota FSPH", perfil: "GESTOR", setor: "Gestão de Frota" },
+  {
+    key: "gestor",
+    nome: "Vitor — Gestor de Frota FSPH",
+    perfil: "GESTOR",
+    setor: "Gestão de Frota",
+  },
   { key: "svo", nome: "Atendente Plantão SVO", perfil: "SVO", setor: "SVO" },
-  { key: "solicitante", nome: "Solicitante HEMOSE / LACEN", perfil: "SOLICITANTE", setor: "HEMOSE" },
+  {
+    key: "solicitante",
+    nome: "Solicitante HEMOSE / LACEN",
+    perfil: "SOLICITANTE",
+    setor: "HEMOSE",
+  },
   ...MOTORISTAS_FSPH.map((m) => ({
     key: m.key,
     nome: m.nome,
@@ -696,9 +706,21 @@ export async function popularDemonstracao(prisma: PrismaClient) {
       }
 
       const vendors = [
-        { razaoSocial: "Locadora FSPH / Sergipe", cnpj: "11.222.333/0001-81", tipoServico: "LOCADORA" },
-        { razaoSocial: "Oficina Credenciada FSPH", cnpj: "22.333.444/0001-81", tipoServico: "OFICINA" },
-        { razaoSocial: "Rede Cartão Prime Combustíveis", cnpj: "33.444.555/0001-81", tipoServico: "POSTO_PRIME" },
+        {
+          razaoSocial: "Locadora FSPH / Sergipe",
+          cnpj: "11.222.333/0001-81",
+          tipoServico: "LOCADORA",
+        },
+        {
+          razaoSocial: "Oficina Credenciada FSPH",
+          cnpj: "22.333.444/0001-81",
+          tipoServico: "OFICINA",
+        },
+        {
+          razaoSocial: "Rede Cartão Prime Combustíveis",
+          cnpj: "33.444.555/0001-81",
+          tipoServico: "POSTO_PRIME",
+        },
       ];
       for (const [i, data] of vendors.entries())
         await tx.fornecedor.upsert({
@@ -838,7 +860,8 @@ export async function popularDemonstracao(prisma: PrismaClient) {
                   : refused
                     ? "RECUSADA"
                     : "PENDENTE",
-            justificativa: "Transporte institucional de insumos biológicos e equipe técnica da FSPH.",
+            justificativa:
+              "Transporte institucional de insumos biológicos e equipe técnica da FSPH.",
             observacoes: "Operação institucional FSPH.",
             motivoRecusa: refused
               ? "Transporte solicitado fora da janela operacional do turno."
