@@ -46,6 +46,14 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Remove seta nativa duplicada em selects customizados */
+select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: none;
+}
+
 /* Alinhamento tabular para números em tabelas e indicadores */
 table,
 dd,

@@ -165,8 +165,15 @@ export default function CentralOperacional() {
           {erro}
         </p>
       )}
+      {enabled === null && !erro && (
+        <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">
+          Carregando mapa e operação...
+        </p>
+      )}
       {enabled === false ? (
-        <p>Módulo aguardando ativação.</p>
+        <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+          Módulo aguardando ativação.
+        </p>
       ) : (
         enabled && (
           <>

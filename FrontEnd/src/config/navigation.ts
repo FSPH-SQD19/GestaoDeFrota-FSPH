@@ -24,6 +24,7 @@ export type TabId =
   | "rastreamento"
   | "dashboard"
   | "solicitacoes"
+  | "solicitacoesExternasSvo"
   | "agenda"
   | "viagens"
   | "coletasSvo"
@@ -65,6 +66,12 @@ export const NAV_SECTIONS: NavSection[] = [
         label: (roles) => (isGestao(roles) ? "Solicitações" : "Minhas Solicitações"),
         icon: ClipboardList,
         roles: ["ADMIN", "GESTOR", "SOLICITANTE"],
+      },
+      {
+        id: "solicitacoesExternasSvo",
+        label: () => "Solicitações Externas SVO",
+        icon: PhoneCall,
+        roles: ["GESTOR", "ADMIN"],
       },
       {
         id: "viagens",
@@ -115,9 +122,13 @@ export const NAV_SECTIONS: NavSection[] = [
       },
       {
         id: "svo",
-        label: () => "Módulo SVO",
+        label: (roles) =>
+          roles.includes("SOLICITANTE") &&
+          !roles.some((role) => ["ADMIN", "GESTOR", "SVO"].includes(role))
+            ? "Minhas Solicitações SVO"
+            : "Módulo SVO",
         icon: PhoneCall,
-        roles: ["ADMIN", "SVO"],
+        roles: ["ADMIN", "SVO", "SOLICITANTE"],
       },
     ],
   },
@@ -153,6 +164,7 @@ const TELA_INICIAL_POR_PERFIL: Record<UserRole, TabId> = {
   SVO: "svo",
   MOTORISTA: "viagens",
   SOLICITANTE: "solicitacoes",
+  EXTERNO: "dashboard",
 };
 
 /** Ordem de prioridade quando o usuário possui mais de um perfil. */
@@ -163,6 +175,9 @@ const ROLES_POR_TAB = new Map<TabId, UserRole[]>(
 );
 
 export function podeAcessar(tab: TabId, roles: UserRole[]): boolean {
+  if (tab === "solicitacoesExternasSvo" && import.meta.env.VITE_PAINEL_GESTOR_SVO === "false") {
+    return false;
+  }
   const permitidos = ROLES_POR_TAB.get(tab);
   return !!permitidos && roles.some((r) => permitidos.includes(r));
 }

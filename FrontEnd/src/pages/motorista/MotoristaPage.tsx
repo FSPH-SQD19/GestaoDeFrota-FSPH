@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Filter, MoreHorizontal, Pencil, Plus, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, Filter, Pencil, Plus, Search, X } from "lucide-react";
 import { ModalRegistrarMulta } from "../multas/ModalRegistrarMulta";
 import { SecaoMultasMotorista } from "./SecaoMultasMotorista";
 import { Badge, Button, Card, Input, Modal, Select, Table } from "../../components/common";
@@ -87,6 +87,7 @@ const diasAteVencimento = (data: string) => {
 
 const statusLabels: Record<string, string> = {
   DISPONIVEL: "Disponível",
+  OCUPADO: "Ocupado",
   EM_VIAGEM: "Em viagem",
   INDISPONIVEL: "Indisponível",
   EM_ROTA: "Em rota",
@@ -95,6 +96,7 @@ const statusLabels: Record<string, string> = {
 
 const statusVariant: Record<string, "success" | "info" | "warning" | "neutral"> = {
   Disponível: "success",
+  Ocupado: "info",
   "Em viagem": "info",
   Indisponível: "warning",
   "Em rota": "info",
@@ -184,6 +186,8 @@ export const MotoristasPage: React.FC = () => {
   const [filtros, setFiltros] = useState(filtrosVazios);
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [filtroCnhAtencao, setFiltroCnhAtencao] = useState(false);
+  const [paginaAtual, setPaginaAtual] = useState(1);
+  const ITENS_POR_PAGINA = 10;
   const [motoristaSelecionado, setMotoristaSelecionado] = useState<Motorista | null>(null);
   const [motoristaEmEdicao, setMotoristaEmEdicao] = useState<Motorista | null>(null);
   const [formularioEdicao, setFormularioEdicao] = useState<FormularioEdicaoMotorista>({
@@ -397,13 +401,30 @@ export const MotoristasPage: React.FC = () => {
     setFiltroCnhAtencao((ativo) => !ativo);
     setTermoBusca("");
     setFiltros(filtrosVazios);
+    setPaginaAtual(1);
   };
+
+  const totalPaginas = Math.max(1, Math.ceil(motoristasFiltrados.length / ITENS_POR_PAGINA));
+  const paginaSegura = Math.min(paginaAtual, totalPaginas);
+  const motoristasPaginados = useMemo(
+    () =>
+      motoristasFiltrados.slice(
+        (paginaSegura - 1) * ITENS_POR_PAGINA,
+        paginaSegura * ITENS_POR_PAGINA,
+      ),
+    [motoristasFiltrados, paginaSegura],
+  );
 
   const colunas: Column<Motorista>[] = [
     {
       header: "ID",
       render: (motorista) => (
-        <span className="font-mono text-xs font-semibold text-slate-600">{motorista.id}</span>
+        <span
+          title={motorista.id}
+          className="font-mono text-xs font-semibold text-slate-600 whitespace-nowrap"
+        >
+          {motorista.id.length > 12 ? `#${motorista.id.slice(0, 8).toUpperCase()}` : motorista.id}
+        </span>
       ),
     },
     {
@@ -469,17 +490,17 @@ export const MotoristasPage: React.FC = () => {
       ),
     },
     {
-      header: "",
-      className: "w-12",
+      header: "Ações",
+      className: "w-16 text-right",
       render: (motorista) => (
         <button
           type="button"
           onClick={() => setMotoristaSelecionado(motorista)}
-          className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+          className="inline-flex items-center justify-center rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
           title={`Ver detalhes de ${motorista.nome}`}
           aria-label={`Ver detalhes de ${motorista.nome}`}
         >
-          <MoreHorizontal className="h-4.5 w-4.5" />
+          <Eye className="h-4 w-4" />
         </button>
       ),
     },
@@ -487,6 +508,7 @@ export const MotoristasPage: React.FC = () => {
 
   const atualizarFiltro = (campo: keyof FiltrosMotoristas, valor: string) => {
     setFiltros((atuais) => ({ ...atuais, [campo]: valor }));
+    setPaginaAtual(1);
   };
   const filtrosAtivos = Object.values(filtros).some(Boolean);
 
@@ -651,7 +673,7 @@ export const MotoristasPage: React.FC = () => {
 
       <Table
         columns={colunas}
-        data={motoristasFiltrados}
+        data={motoristasPaginados}
         keyExtractor={(motorista) => motorista.id}
         emptyMessage={
           isLoading
@@ -661,6 +683,36 @@ export const MotoristasPage: React.FC = () => {
               : "Nenhum motorista encontrado para os filtros atuais."
         }
       />
+
+      {motoristasFiltrados.length > ITENS_POR_PAGINA && (
+        <div className="flex flex-col gap-3 pt-1 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+          <span className="tabular-nums">
+            Página <strong className="text-slate-800">{paginaSegura}</strong> de{" "}
+            <strong className="text-slate-800">{totalPaginas}</strong> ({motoristasFiltrados.length}{" "}
+            motoristas)
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={paginaSegura <= 1}
+              onClick={() => setPaginaAtual((p) => Math.max(1, p - 1))}
+              leftIcon={<ChevronLeft className="h-3.5 w-3.5" />}
+            >
+              Anterior
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={paginaSegura >= totalPaginas}
+              onClick={() => setPaginaAtual((p) => Math.min(totalPaginas, p + 1))}
+              rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
+            >
+              Próxima
+            </Button>
+          </div>
+        </div>
+      )}
 
       <Modal
         isOpen={Boolean(motoristaSelecionado)}
@@ -698,62 +750,68 @@ export const MotoristasPage: React.FC = () => {
                 <p className="font-mono text-xs text-slate-500">{motoristaSelecionado.id}</p>
               </div>
             </div>
-            <dl className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="min-w-0">
                 <dt className="text-xs font-medium text-slate-500">CPF</dt>
                 <dd className="mt-1 font-mono text-sm font-semibold text-slate-800">
                   {motoristaSelecionado.cpf}
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-xs font-medium text-slate-500">Número da CNH</dt>
                 <dd className="mt-1 font-mono text-sm font-semibold text-slate-800">
                   {motoristaSelecionado.numeroCnh}
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-xs font-medium text-slate-500">Categoria da CNH</dt>
                 <dd className="mt-1 font-semibold text-slate-800">
                   {motoristaSelecionado.categoriaCnh}
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-xs font-medium text-slate-500">Validade da CNH</dt>
                 <dd className="mt-1 font-mono text-sm font-semibold text-slate-800">
                   {formatarData(motoristaSelecionado.validadeCnh)}
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0 sm:col-span-2">
                 <dt className="text-xs font-medium text-slate-500">E-mail</dt>
-                <dd className="mt-1 font-semibold text-slate-800">
+                <dd className="mt-1 break-all text-sm font-semibold text-slate-800">
                   {motoristaSelecionado.email || "Usuário sem vínculo"}
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-xs font-medium text-slate-500">Telefone</dt>
                 <dd className="mt-1 font-mono text-sm font-semibold text-slate-800">
                   {motoristaSelecionado.telefone || "—"}
                 </dd>
               </div>
-              <div>
-                <dt className="text-xs font-medium text-slate-500">Status do cadastro</dt>
-                <dd className="mt-1">
-                  <Badge variant={motoristaSelecionado.ativo ? "success" : "neutral"} dot size="sm">
-                    {motoristaSelecionado.ativo ? "Ativo" : "Inativo"}
-                  </Badge>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-slate-500">Status operacional</dt>
-                <dd className="mt-1">
-                  <Badge
-                    variant={statusVariant[motoristaSelecionado.status] ?? "neutral"}
-                    dot
-                    size="sm"
-                  >
-                    {motoristaSelecionado.status}
-                  </Badge>
-                </dd>
+              <div className="min-w-0 flex flex-wrap gap-4">
+                <div>
+                  <dt className="text-xs font-medium text-slate-500">Status do cadastro</dt>
+                  <dd className="mt-1">
+                    <Badge
+                      variant={motoristaSelecionado.ativo ? "success" : "neutral"}
+                      dot
+                      size="sm"
+                    >
+                      {motoristaSelecionado.ativo ? "Ativo" : "Inativo"}
+                    </Badge>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-slate-500">Status operacional</dt>
+                  <dd className="mt-1">
+                    <Badge
+                      variant={statusVariant[motoristaSelecionado.status] ?? "neutral"}
+                      dot
+                      size="sm"
+                    >
+                      {motoristaSelecionado.status}
+                    </Badge>
+                  </dd>
+                </div>
               </div>
             </dl>
             <div className="mt-5 border-t border-slate-200 pt-5">

@@ -85,16 +85,26 @@ describe("Navegação e Sidebar por perfil (RBAC)", () => {
   });
 
   it("exibe módulos de frota administrativa para GESTOR e oculta SVO, Usuários e Auditoria", () => {
-    renderSidebarWithRole("GESTOR");
+    vi.stubEnv("VITE_PAINEL_GESTOR_SVO", "true");
+    try {
+      renderSidebarWithRole("GESTOR");
 
-    expect(screen.getByRole("button", { name: /dashboard/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /solicitações/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /veículos/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /motoristas/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /relatórios/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /módulo svo/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /usuários/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /trilha de auditoria/i })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /dashboard/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Solicitações" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /solicitações externas svo/i }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /veículos/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /motoristas/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /relatórios/i })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /módulo svo/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /usuários/i })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /trilha de auditoria/i }),
+      ).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("exibe link para Trilha de Auditoria e Usuários para ADMIN", () => {
@@ -103,5 +113,19 @@ describe("Navegação e Sidebar por perfil (RBAC)", () => {
     expect(screen.getByRole("button", { name: /trilha de auditoria/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /usuários/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /dashboard/i })).toBeInTheDocument();
+  });
+
+  it("libera o painel externo habilitado apenas para a gestão", () => {
+    vi.stubEnv("VITE_PAINEL_GESTOR_SVO", "true");
+    try {
+      renderSidebarWithRole("GESTOR");
+      expect(
+        screen.getByRole("button", { name: /solicitações externas svo/i }),
+      ).toBeInTheDocument();
+      expect(podeAcessar("solicitacoesExternasSvo", ["ADMIN"])).toBe(true);
+      expect(podeAcessar("solicitacoesExternasSvo", ["SVO"])).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

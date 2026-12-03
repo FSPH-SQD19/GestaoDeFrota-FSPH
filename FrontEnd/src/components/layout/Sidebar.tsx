@@ -68,12 +68,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Espaçador no fluxo desktop: evita reflow/pulo do conteúdo principal durante o hover */}
+      {/* Espaçador no fluxo desktop: acompanha largura da sidebar para nunca sobrepor o conteúdo */}
       <div
         aria-hidden="true"
         className={cn(
           "hidden lg:block shrink-0 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
-          isPinned ? "w-[240px]" : "w-[84px]",
+          isExpanded ? "w-[244px]" : "w-[88px]",
         )}
       />
 

@@ -70,5 +70,11 @@ jobs:
           command: deploy --env hml
           secrets: |
             JWT_SECRET
+            RESEND_API_KEY
+            PASSWORD_RESET_FROM
+            FRONTEND_URL
         env:
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          PASSWORD_RESET_FROM: ${{ secrets.PASSWORD_RESET_FROM }}
+          FRONTEND_URL: ${{ secrets.FRONTEND_URL }}

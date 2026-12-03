@@ -10,9 +10,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
-test("exibe o login e permite consultar a orientação de recuperação de senha", async ({
-  page,
-}, testInfo) => {
+test("exibe o login e permite solicitar recuperação de senha", async ({ page }, testInfo) => {
   await expect(page).toHaveTitle(/Rota.*FSPH/);
   await expect(page.locator("vite-error-overlay")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Acessar o sistema" })).toBeVisible();
@@ -20,9 +18,23 @@ test("exibe o login e permite consultar a orientação de recuperação de senha
   await expect(page.getByLabel("E-mail", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Senha", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Está com problemas para acessar o sistema?" }).click();
+  await page.getByRole("button", { name: "Recuperar senha" }).click();
   await expect(page.getByRole("heading", { name: "Recuperação de senha" })).toBeVisible();
-  await expect(page.getByText(/Entre em contato com o suporte da FSPH/)).toBeVisible();
+  await page.route("**/api/v1/auth/recuperar-senha", (route) =>
+    route.fulfill({
+      json: {
+        mensagem:
+          "Se o e-mail estiver associado a uma conta ativa, enviaremos instruções para redefinir sua senha.",
+      },
+    }),
+  );
+  await page.getByRole("textbox", { name: "E-mail" }).fill("teste@fsph.se.gov.br");
+  const requestPromise = page.waitForRequest("**/api/v1/auth/recuperar-senha");
+  await page.getByRole("button", { name: "Enviar link de recuperação" }).click();
+  const request = await requestPromise;
+  expect(request.method()).toBe("POST");
+  expect(request.postDataJSON()).toEqual({ email: "teste@fsph.se.gov.br" });
+  await expect(page.getByText(/Se o e-mail estiver associado a uma conta ativa/)).toBeVisible();
 
   await page.getByRole("button", { name: "Voltar para o login" }).click();
   await expect(page.getByRole("heading", { name: "Acessar o sistema" })).toBeVisible();
@@ -163,7 +175,7 @@ test("encerra a sessão após 30 minutos de inatividade no navegador", async ({ 
   });
   await page.evaluate(() => localStorage.removeItem("@fsph_frota_session_activity"));
   await page.reload();
-  await expect(page.getByRole("navigation", { name: "Navegação do motorista" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Minhas Viagens" })).toBeVisible();
   await page.clock.fastForward(30 * 60 * 1000);
   await expect(page.getByRole("heading", { name: "Acessar o sistema" })).toBeVisible();
   await expect.poll(() => logoutCalls).toBe(1);

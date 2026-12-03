@@ -6,13 +6,19 @@ import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { Sidebar } from "./components/layout/Sidebar";
 import { Header } from "./components/layout/Header";
 import { podeAcessar, telaInicial, type TabId } from "./config/navigation";
-import { api } from "./services/api";
+import { api, EVENTO_SESSAO_PORTAL_EXPIRADA } from "./services/api";
+import { AcessoExternoSvo, PortalExternoSvo } from "./pages/svo/PortalExternoSvo";
 
 const MotoristaPwa = lazy(() => import("./features/motorista/MotoristaPwa"));
 const CentralOperacional = lazy(() => import("./features/motorista/CentralOperacional"));
 
 const SvoPage = lazy(() =>
   import("./pages/svo/SvoPage").then((module) => ({ default: module.SvoPage })),
+);
+const SolicitacoesExternasSvoPage = lazy(() =>
+  import("./pages/solicitacoes/SolicitacoesExternasSvoPage").then((module) => ({
+    default: module.SolicitacoesExternasSvoPage,
+  })),
 );
 
 const DashboardPage = lazy(() =>
@@ -63,7 +69,25 @@ const AuditoriaPage = lazy(() =>
 const AppContent: React.FC = () => {
   const { isAuthenticated, isLoading, user } = useAuth();
   const roles = user?.roles ?? [];
-  const [authView, setAuthView] = useState<"login" | "forgot">("login");
+  const somenteExterno = roles.length === 1 && roles[0] === "EXTERNO";
+  const [sessaoPortalExpirada, setSessaoPortalExpirada] = useState(false);
+  const caminho = window.location.pathname.replace(/\/$/, "");
+  const noPortal = caminho === "/portal-svo" || caminho === "/portal-svo/cadastro";
+
+  useEffect(() => {
+    const avisar = () => setSessaoPortalExpirada(true);
+    window.addEventListener(EVENTO_SESSAO_PORTAL_EXPIRADA, avisar);
+    return () => window.removeEventListener(EVENTO_SESSAO_PORTAL_EXPIRADA, avisar);
+  }, []);
+
+  const resetToken = new URLSearchParams(window.location.search).get("resetToken");
+  const [authView, setAuthView] = useState<"login" | "forgot">(() =>
+    resetToken ? "forgot" : "login",
+  );
+  const voltarAoLogin = () => {
+    window.history.replaceState({}, "", window.location.pathname);
+    setAuthView("login");
+  };
   const [activeTab, setActiveTab] = useState<TabId>(() =>
     window.location.pathname === "/motorista" && roles.includes("MOTORISTA")
       ? "viagens"
@@ -98,19 +122,37 @@ const AppContent: React.FC = () => {
       <div className="min-h-screen w-full flex items-center justify-center bg-[#F6F7F9] font-sans">
         <div className="flex flex-col items-center gap-3">
           <div className="w-7 h-7 border-2 border-slate-300 border-t-slate-900 rounded-full animate-spin" />
-          <span className="text-xs text-slate-500 font-medium">Carregando sistema FSPH...</span>
+          <span role="status" className="text-xs text-slate-500 font-medium">
+            Carregando sistema FSPH...
+          </span>
         </div>
       </div>
     );
   }
 
+  if (resetToken) {
+    return <ForgotPasswordPage token={resetToken} onBackToLogin={voltarAoLogin} />;
+  }
+
   // Visualização de telas não autenticadas (Login / Esqueci a Senha)
   if (!isAuthenticated) {
+    if (noPortal || sessaoPortalExpirada) {
+      return (
+        <AcessoExternoSvo
+          cadastro={caminho === "/portal-svo/cadastro"}
+          sessaoExpirada={sessaoPortalExpirada}
+          onLogin={() => setSessaoPortalExpirada(false)}
+        />
+      );
+    }
     if (authView === "forgot") {
-      return <ForgotPasswordPage onBackToLogin={() => setAuthView("login")} />;
+      return <ForgotPasswordPage onBackToLogin={voltarAoLogin} />;
     }
     return <LoginPage onNavigateToForgot={() => setAuthView("forgot")} />;
   }
+
+  if (somenteExterno) return <PortalExternoSvo key={user?.id} />;
+  if (noPortal || roles.includes("EXTERNO")) return <AcessoExternoSvo acessoNegado />;
 
   // Se o perfil atual não tiver acesso à aba selecionada, cai na tela inicial do perfil
   const currentTab: TabId =
@@ -189,6 +231,7 @@ const AppContent: React.FC = () => {
             {currentTab === "motoristas" && <MotoristasPage />}
 
             {currentTab === "solicitacoes" && <SolicitacoesPage />}
+            {currentTab === "solicitacoesExternasSvo" && <SolicitacoesExternasSvoPage />}
             {currentTab === "agenda" && <AgendaPage />}
 
             {currentTab === "svo" && <SvoPage />}
