@@ -89,19 +89,31 @@ function emTransito() {
   });
 }
 describe("execução de viagens", () => {
-  it.each([saida, retorno])(
-    "impede execução paralela ao diário quando o PWA está ativo",
-    async (dados) => {
-      vi.stubEnv("DRIVER_PWA_ENABLED", "true");
-      await expect(executarViagem(id, id, dados)).rejects.toMatchObject({
-        statusCode: 409,
-        message: "Use a área do motorista para iniciar ou concluir esta viagem.",
-      });
-      expect(tx.$queryRaw).not.toHaveBeenCalled();
-      expect(tx.execucaoViagem.create).not.toHaveBeenCalled();
-      expect(tx.execucaoViagem.update).not.toHaveBeenCalled();
-    },
-  );
+  it("impede novo início pelo fluxo anterior quando o PWA está ativo", async () => {
+    vi.stubEnv("DRIVER_PWA_ENABLED", "true");
+    await expect(executarViagem(id, id, saida)).rejects.toMatchObject({
+      statusCode: 409,
+      message: "Use a área do motorista para iniciar ou concluir esta viagem.",
+    });
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
+    expect(tx.execucaoViagem.create).not.toHaveBeenCalled();
+    expect(tx.execucaoViagem.update).not.toHaveBeenCalled();
+  });
+  it("conclui uma viagem iniciada antes da ativação do diário", async () => {
+    vi.stubEnv("DRIVER_PWA_ENABLED", "true");
+    emTransito();
+    await expect(executarViagem(id, id, retorno)).resolves.toMatchObject({ status: "CONCLUIDA" });
+  });
+  it("impede encerrar uma viagem vinculada ao diário pelo fluxo anterior", async () => {
+    vi.stubEnv("DRIVER_PWA_ENABLED", "true");
+    tx.solicitacaoViagem.findUnique.mockResolvedValue({
+      ...viagem,
+      status: "EM_TRANSITO",
+      saidaOperacional: { id },
+    });
+    await expect(executarViagem(id, id, retorno)).rejects.toMatchObject({ statusCode: 409 });
+    expect(tx.execucaoViagem.update).not.toHaveBeenCalled();
+  });
   it("inicia e registra checklist, horário e status", async () => {
     expect(await executarViagem(id, id, saida)).toMatchObject({ status: "EM_TRANSITO" });
     expect(tx.execucaoViagem.create).toHaveBeenCalledWith({

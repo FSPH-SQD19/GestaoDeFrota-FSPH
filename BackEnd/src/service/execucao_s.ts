@@ -133,7 +133,8 @@ export async function executarViagem(
   usuarioId: string,
   dados: IniciarViagemInput | ConcluirViagemInput,
 ) {
-  if (diarioConfig().enabled) {
+  const iniciar = "kmInicial" in dados;
+  if (diarioConfig().enabled && iniciar) {
     throw new HttpError(409, "Use a área do motorista para iniciar ou concluir esta viagem.");
   }
   if (!z.uuid().safeParse(id).success) {
@@ -142,13 +143,16 @@ export async function executarViagem(
       "Não foi possível identificar a solicitação. Atualize a lista e tente novamente.",
     );
   }
-  const iniciar = "kmInicial" in dados;
 
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM solicitacoes_viagem WHERE id = ${id}::uuid FOR UPDATE`;
     const viagem = await tx.solicitacaoViagem.findUnique({
       where: { id },
-      include: { motoristaAlocado: true, execucao: true },
+      include: {
+        motoristaAlocado: true,
+        execucao: true,
+        saidaOperacional: { select: { id: true } },
+      },
     });
     if (!viagem) {
       throw new HttpError(404, "Solicitação não encontrada.");
@@ -156,6 +160,9 @@ export async function executarViagem(
 
     if (!viagem.motoristaAlocado?.ativo || viagem.motoristaAlocado.usuarioId !== usuarioId) {
       throw new HttpError(403, "Somente o motorista alocado pode executar esta viagem.");
+    }
+    if (viagem.saidaOperacional) {
+      throw new HttpError(409, "Use a área do motorista para concluir esta viagem.");
     }
     if (viagem.status !== (iniciar ? "APROVADA" : "EM_TRANSITO")) {
       if (

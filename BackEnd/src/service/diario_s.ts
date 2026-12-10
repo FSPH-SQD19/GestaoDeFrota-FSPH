@@ -57,7 +57,7 @@ function coords(v: number[]): [number, number] | null {
 }
 export async function tarefas(usuario: UsuarioAutenticado) {
   const motorista = await motoristaDoUsuario(usuario);
-  const [administrativas, ordens, saidas, sessao] = await Promise.all([
+  const [administrativas, ordens, saidas, sessao, viagemLegada] = await Promise.all([
     prisma.solicitacaoViagem.findMany({
       where: { motoristaAlocadoId: motorista.id, status: "APROVADA" },
       include: { veiculoAlocado: true },
@@ -83,6 +83,21 @@ export async function tarefas(usuario: UsuarioAutenticado) {
           select: { expiraEm: true },
         })
       : Promise.resolve(null),
+    prisma.solicitacaoViagem.findFirst({
+      where: {
+        motoristaAlocadoId: motorista.id,
+        status: "EM_TRANSITO",
+        saidaOperacional: null,
+      },
+      select: {
+        id: true,
+        protocolo: true,
+        origem: true,
+        destino: true,
+        veiculoAlocado: { select: { placa: true, modelo: true, odometroAtual: true } },
+        execucao: { select: { kmInicial: true } },
+      },
+    }),
   ]);
   // Unsupported geometry is read through PostGIS, never exposed as a Prisma scalar.
   const geo = await prisma.$queryRaw<
@@ -98,6 +113,7 @@ export async function tarefas(usuario: UsuarioAutenticado) {
     ativa: saidas.find((s) => s.status === "EM_ANDAMENTO") ?? null,
     historico: saidas.filter((s) => s.status === "CONCLUIDA"),
     sessaoExpiraEm: sessao?.expiraEm ?? null,
+    viagemLegada,
   };
 }
 export async function iniciarSaida(
@@ -456,6 +472,7 @@ export async function calcularRota(
   id: string,
   origem: [number, number],
   usuario: UsuarioAutenticado,
+  usarServicoPublico = false,
 ) {
   const saida = await saidaAutorizada(id, usuario);
   if (saida.status !== "EM_ANDAMENTO") throw new HttpError(409, "Saída encerrada.");
@@ -470,6 +487,19 @@ export async function calcularRota(
     throw new HttpError(422, "Rota indisponível: confirme as coordenadas com a central.");
   const config = diarioConfig();
   if (!config.osrmUrl) throw new HttpError(503, "Serviço de rotas não configurado.");
+  if (config.roteirizacaoPublica) {
+    if (!usarServicoPublico)
+      throw new HttpError(422, "Solicite o cálculo da rota no diário para usar o serviço público.");
+    // Usa a tabela existente de janelas compartilhadas entre instâncias do Worker.
+    const janela = await prisma.$queryRaw<Array<{ chave: string }>>`
+      INSERT INTO auth_login_limites (chave, tentativas, expira_em)
+      VALUES ('osrm-publico-hml', 1, clock_timestamp() + INTERVAL '2 seconds')
+      ON CONFLICT (chave) DO UPDATE SET expira_em = clock_timestamp() + INTERVAL '2 seconds'
+      WHERE auth_login_limites.expira_em <= clock_timestamp()
+      RETURNING chave`;
+    if (!janela.length)
+      throw new HttpError(429, "Serviço de rotas ocupado. Tente novamente em alguns segundos.");
+  }
   const url = new URL(
     `route/v1/driving/${origem.join(",")};${ponto.coordenadas.join(",")}`,
     config.osrmUrl.replace(/\/?$/, "/"),
@@ -479,14 +509,19 @@ export async function calcularRota(
     geometries: "geojson",
     overview: "full",
     radiuses: "100;100",
+    generate_hints: "false",
   }).toString();
   const start = Date.now();
   try {
     const response = await fetch(url, {
-      headers: config.osrmToken ? { Authorization: `Bearer ${config.osrmToken}` } : {},
+      headers: config.roteirizacaoPublica
+        ? { "User-Agent": "ROTA-FSPH-HML/1.0" }
+        : config.osrmToken
+          ? { Authorization: `Bearer ${config.osrmToken}` }
+          : {},
+      redirect: "error",
       signal: AbortSignal.timeout(8000),
     });
-    if (!response.ok) throw new Error("OSRM HTTP");
     const data = (await response.json()) as {
       code: string;
       routes?: Array<{
@@ -502,6 +537,9 @@ export async function calcularRota(
         }>;
       }>;
     };
+    if (data.code === "NoRoute" || data.code === "NoSegment")
+      throw new HttpError(422, "Nenhuma rota encontrada entre os pontos informados.");
+    if (!response.ok) throw new Error("OSRM HTTP");
     const route = data.routes?.[0];
     if (data.code !== "Ok" || !route)
       throw new HttpError(422, "Nenhuma rota encontrada na cobertura disponível.");

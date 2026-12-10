@@ -28,7 +28,10 @@ router.get(
   "/motorista/config",
   authenticate,
   requireRole("MOTORISTA", "ADMIN", "GESTOR", "SVO", "ATENDENTE_SVO", "SOLICITANTE"),
-  (_req, res) => res.json({ enabled: diarioConfig().enabled }),
+  (_req, res) => {
+    const { enabled, roteirizacaoPublica } = diarioConfig();
+    res.json({ enabled, ...(roteirizacaoPublica && { roteirizacaoPublica }) });
+  },
 );
 router.use(
   ["/motorista", "/rastreamento", "/locais", "/geografia"],
@@ -86,15 +89,15 @@ router.post("/motorista/saidas/:id/posicoes", async (req, res) =>
     ),
   ),
 );
-router.post("/motorista/saidas/:id/rota", async (req, res) =>
-  res.json(
-    await calcularRota(
-      String(req.params.id),
-      validar(z.object({ origem: coordenadasSchema }), req.body).origem,
-      usuarioAutenticado(res),
-    ),
-  ),
-);
+router.post("/motorista/saidas/:id/rota", async (req, res) => {
+  const { origem, usarServicoPublico } = validar(
+    z.object({ origem: coordenadasSchema, usarServicoPublico: z.boolean().optional() }),
+    req.body,
+  );
+  return res.json(
+    await calcularRota(String(req.params.id), origem, usuarioAutenticado(res), usarServicoPublico),
+  );
+});
 router.use("/rastreamento", requireRole("ADMIN", "GESTOR", "SVO"));
 router.get("/rastreamento/saidas", async (_req, res) => {
   const roles = usuarioAutenticado(res).perfis;

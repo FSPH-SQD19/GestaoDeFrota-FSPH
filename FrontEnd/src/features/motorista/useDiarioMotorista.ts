@@ -27,6 +27,9 @@ export function useDiarioMotorista() {
     [erro, setErro] = useState(""),
     [busy, setBusy] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
+  const [roteirizacaoPublica, setRoteirizacaoPublica] = useState<boolean | null>(null);
+  const [calculandoRota, setCalculandoRota] = useState(false);
+  const [erroRota, setErroRota] = useState("");
   const current = state.tarefas?.ativa;
   const encerrando =
     !!current &&
@@ -73,9 +76,12 @@ export function useDiarioMotorista() {
       })
       .catch((e) => setErro(mensagemErro(e)));
     void api
-      .get<{ enabled: boolean }>("/api/v1/motorista/config")
+      .get<{ enabled: boolean; roteirizacaoPublica?: boolean }>("/api/v1/motorista/config")
       .then(({ data }) => {
-        if (mounted.current) setEnabled(data.enabled);
+        if (mounted.current) {
+          setEnabled(data.enabled);
+          setRoteirizacaoPublica(data.roteirizacaoPublica === true);
+        }
         if (data.enabled) {
           void refresh();
           void api
@@ -124,26 +130,41 @@ export function useDiarioMotorista() {
   const calcular = useCallback(
     async (manual = false) => {
       if (!current || !gps.posicao || !navigator.onLine || routing.current) return;
+      if (roteirizacaoPublica === null || (roteirizacaoPublica && !manual)) return;
+      const saidaId = current.id;
       if (!manual && Date.now() - lastRoute.current < 30000) return;
       routing.current = true;
       lastRoute.current = Date.now();
+      setCalculandoRota(true);
+      setErroRota("");
       try {
-        const { data } = await api.post<Rota>(`/api/v1/motorista/saidas/${current.id}/rota`, {
+        const { data } = await api.post<Rota>(`/api/v1/motorista/saidas/${saidaId}/rota`, {
           origem: gps.posicao.coordenadas,
+          ...(roteirizacaoPublica && { usarServicoPublico: true }),
         });
-        await atualizarOffline(userId, (s) => ({ ...s, rota: data }));
-        if (mounted.current) setState((s) => ({ ...s, rota: data }));
+        const salvarRota = (s: Offline) =>
+          s.tarefas?.ativa?.id === saidaId ? { ...s, rota: data } : s;
+        await atualizarOffline(userId, salvarRota);
+        if (mounted.current) setState(salvarRota);
         deviations.current = 0;
       } catch (e) {
-        if (mounted.current) setErro(mensagemErro(e));
+        if (mounted.current) setErroRota(mensagemErro(e));
       } finally {
         routing.current = false;
+        if (mounted.current) setCalculandoRota(false);
       }
     },
-    [current, gps.posicao, userId],
+    [current, gps.posicao, roteirizacaoPublica, userId],
   );
   useEffect(() => {
-    if (!current || encerrando || !gps.posicao || gps.posicao.precisao > 100) return;
+    if (
+      roteirizacaoPublica !== false ||
+      !current ||
+      encerrando ||
+      !gps.posicao ||
+      gps.posicao.precisao > 100
+    )
+      return;
     const rota = routeRef.current;
     const proximo =
       current.tipo === "SVO"
@@ -161,7 +182,7 @@ export function useDiarioMotorista() {
       deviations.current++;
     else deviations.current = 0;
     if (deviations.current >= 2) void calcular();
-  }, [current, encerrando, gps.posicao, calcular]);
+  }, [current, encerrando, gps.posicao, calcular, roteirizacaoPublica]);
   async function action(work: () => Promise<void>) {
     setBusy(true);
     setErro("");
@@ -224,6 +245,9 @@ export function useDiarioMotorista() {
     action,
     refresh,
     calcular,
+    calculandoRota,
+    erroRota,
+    roteirizacaoPublica,
     iniciar,
     enfileirar,
     corrigir,

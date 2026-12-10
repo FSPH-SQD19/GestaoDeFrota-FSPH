@@ -8,6 +8,7 @@ export interface WorkerBindings {
   JWT_ISSUER?: string;
   JWT_AUDIENCE?: string;
   DRIVER_PWA_ENABLED?: string;
+  DRIVER_PUBLIC_ROUTING?: string;
   OSRM_URL?: string;
   OSRM_TOKEN?: string;
   RESEND_API_KEY?: string;
@@ -37,6 +38,7 @@ export function createWorkerHandler(
           clientIp: request.headers.get("CF-Connecting-IP") || "unknown",
           appOrigins: env.APP_ORIGINS,
           driverPwaEnabled: env.DRIVER_PWA_ENABLED,
+          driverPublicRouting: env.DRIVER_PUBLIC_ROUTING,
           osrmUrl: env.OSRM_URL,
           osrmToken: env.OSRM_TOKEN,
           resendApiKey: env.RESEND_API_KEY,

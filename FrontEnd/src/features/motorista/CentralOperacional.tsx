@@ -181,7 +181,13 @@ export default function CentralOperacional() {
               <Suspense fallback={<p>Carregando mapa...</p>}>
                 <Mapa
                   pontos={pontos}
-                  focus={percurso.length === 1 ? (percurso[0].coordenadas ?? undefined) : undefined}
+                  focus={
+                    selected
+                      ? (selected[slot] ?? undefined)
+                      : percurso.length === 1
+                        ? (percurso[0].coordenadas ?? undefined)
+                        : undefined
+                  }
                   rota={
                     percurso.length > 1
                       ? {

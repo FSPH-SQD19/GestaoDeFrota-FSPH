@@ -24,6 +24,7 @@ const db = vi.hoisted(() => ({
   $transaction: vi.fn(),
 }));
 vi.mock("../../../src/lib/prisma", () => ({ prisma: db }));
+import { withWorkerRuntime, type WorkerRuntime } from "../../../src/config/runtime";
 import {
   checklistSchema,
   checklistImpedeSaida,
@@ -420,6 +421,40 @@ describe("diário de bordo", () => {
       expect(result).not.toHaveProperty("token");
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+  it("só consulta o OSRM de HML a pedido, sem token e dentro da janela compartilhada", async () => {
+    vi.stubEnv("OSRM_URL", "");
+    vi.stubEnv("OSRM_TOKEN", "segredo");
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(Response.json({ code: "NoSegment" }, { status: 400 }));
+    vi.stubGlobal("fetch", fetcher);
+    const runtime: WorkerRuntime = {
+      prisma: db as unknown as WorkerRuntime["prisma"],
+      driverPublicRouting: "true",
+      secret: "teste",
+      origin: "https://hml.example.test",
+      clientIp: "127.0.0.1",
+      issuer: "teste",
+      audience: "teste",
+    };
+    const solicitar = (manual: boolean) =>
+      withWorkerRuntime(runtime, () => calcularRota(id, [-37.1, -10.8], usuario, manual));
+    try {
+      await expect(solicitar(false)).rejects.toMatchObject({ statusCode: 422 });
+      expect(db.$queryRaw).not.toHaveBeenCalled();
+      db.$queryRaw.mockResolvedValueOnce([]);
+      await expect(solicitar(true)).rejects.toMatchObject({ statusCode: 429 });
+      expect(fetcher).not.toHaveBeenCalled();
+      db.$queryRaw.mockResolvedValueOnce([{ chave: "osrm-publico-hml" }]);
+      await expect(solicitar(true)).rejects.toMatchObject({ statusCode: 422 });
+      const [url, init] = fetcher.mock.calls[0];
+      expect(url.href).toMatch(/^https:\/\/routing\.openstreetmap\.de\/routed-car\/route\//);
+      expect(init.headers).toEqual({ "User-Agent": "ROTA-FSPH-HML/1.0" });
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
     }
   });
 });

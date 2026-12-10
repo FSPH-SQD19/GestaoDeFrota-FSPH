@@ -4,13 +4,11 @@ O módulo reutiliza o login do ROTA e abre em `/motorista`. Na central, a aba **
 
 ## Ativação
 
-1. Aplicar as migrations pelo fluxo existente, primeiro em desenvolvimento e depois em HML. A migration `20261031120000_driver_pwa` preserva registros existentes e adiciona diário, vínculos, comandos, coordenadas e posições PostGIS.
-2. Preparar o servidor OSRM conforme abaixo.
-3. No Node: configurar `DRIVER_PWA_ENABLED=true`, `OSRM_URL` e `OSRM_TOKEN` em `BackEnd/.env`. Reiniciar a API.
-4. No Worker: configurar `OSRM_URL` e `OSRM_TOKEN` como secrets/bindings do ambiente HML; alterar `DRIVER_PWA_ENABLED` de `false` para `true` no Wrangler e publicar pelo fluxo HML. O CD mantém a flag desativada até essa alteração explícita. A URL deve ser HTTPS e acessível pelo Worker; localhost só funciona no Node local.
-5. Confirmar pontos de origem/destino, ocorrência, sequência e base na central. Coordenadas usam **longitude, latitude**. A base é compartilhada pelas ordens aguardando despacho do mesmo motorista e veículo.
+O deploy normal em HML habilita o módulo e aplica as migrations existentes. O mapa carrega do [OpenFreeMap](https://openfreemap.org/quick_start/) e o botão **Ver percurso → Calcular rota** usa o [OSRM público da FOSSGIS](https://routing.openstreetmap.de/about.html). Os dois serviços funcionam sem chave de API. O OSRM público é usado em HML mediante solicitação do motorista e com limite compartilhado entre as instâncias do Worker. O serviço recebe as coordenadas de origem e destino e registra as requisições. A disponibilidade do cálculo depende do serviço público.
 
-O front-end consulta `/api/v1/motorista/config`; nenhuma credencial OSRM chega ao navegador. `VITE_MAP_STYLE_URL` substitui o estilo Liberty/OpenFreeMap no build. Manter atribuições do mapa.
+Confirme os pontos de origem, destino ou ocorrência no mapa da central. Coordenadas usam **longitude, latitude**. A base é compartilhada pelas ordens aguardando despacho do mesmo motorista e veículo.
+
+No Node local, `DRIVER_PWA_ENABLED=true` ativa o módulo. Um OSRM próprio pode ser fornecido com `OSRM_URL` e `OSRM_TOKEN`. Em HML, essa opção tem prioridade sobre o serviço público. O token fica na API. `VITE_MAP_STYLE_URL` permite substituir o estilo do mapa no build.
 
 ## Interface do motorista
 
@@ -24,7 +22,7 @@ A localização pode ser centralizada pelo botão sobre o mapa. Movimentar o map
 
 ## Fluxos
 
-Com `DRIVER_PWA_ENABLED=false`, **Minhas Viagens** usa a página integrada aos endpoints de solicitações da master, com checklist e fotos de saída e retorno. Com a flag ativa, a interface usa o PWA e as operações passam pelo diário; os endpoints de início e conclusão de solicitações retornam `409` para impedir alterações que deixariam o diário inconsistente. A consulta da configuração exige sessão; uma falha de rede mantém o caminho do PWA para permitir restaurar a saída local.
+Com `DRIVER_PWA_ENABLED=false`, **Minhas Viagens** usa a página de solicitações com checklist e fotos de saída e retorno. Com a flag ativa, as novas saídas passam pelo diário. O motorista pode concluir uma viagem já em andamento antes da ativação pelo botão **Registrar retorno**, que abre o checklist original. A consulta da configuração exige sessão. Uma falha de rede mantém o caminho do PWA para permitir restaurar a saída local.
 
 O diário segue a validação compartilhada em `lib/validar.ts`, os erros `HttpError` em `lib/http_error.ts` e o middleware comum da API. A interface exibe detalhes de campo e orientações de conexão pelo mesmo `respostaDeErro` usado pelos demais módulos.
 
@@ -50,7 +48,7 @@ A captura usa GPS somente com PWA visível: a cada 5 segundos em movimento ou qu
 
 Durante saída ativa, o limite de inatividade é suspenso somente com PWA visível e confirmação recente da API (até 2 minutos). Sem rede, usa a confirmação anterior. O limite absoluto da sessão não é prorrogado: ao expirar, novo login é obrigatório. Posições e chamadas comuns não renovam a exceção.
 
-## Servidor OSRM
+## Servidor OSRM opcional
 
 Executar em servidor Linux separado, com Docker Compose, curl e `osmium-tool`. Começar com 4 vCPU, 8 GB RAM e 20 GB de disco livre; medir consumo e latência antes do piloto. Dados maiores exigem redimensionamento. A Cloudflare executa web/API; o OSRM não roda dentro do Worker.
 
