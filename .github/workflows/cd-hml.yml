@@ -60,6 +60,32 @@ jobs:
           fi
           npm exec --workspace=backend -- prisma migrate deploy
 
+      - name: Preparar secrets do Worker
+        id: worker-secrets
+        shell: bash
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          PASSWORD_RESET_FROM: ${{ vars.PASSWORD_RESET_FROM || secrets.PASSWORD_RESET_FROM }}
+          FRONTEND_URL: ${{ vars.FRONTEND_URL || secrets.FRONTEND_URL }}
+        run: |
+          if [[ -z "$JWT_SECRET" ]]; then
+            echo "::error::Configure JWT_SECRET no ambiente hml do GitHub."
+            exit 1
+          fi
+
+          worker_secrets="JWT_SECRET"
+          if [[ -n "$RESEND_API_KEY" && -n "$PASSWORD_RESET_FROM" && -n "$FRONTEND_URL" ]]; then
+            worker_secrets+=$'\nRESEND_API_KEY\nPASSWORD_RESET_FROM\nFRONTEND_URL'
+          else
+            echo "::warning::Configuração de e-mail de recuperação incompleta; o deploy continuará sem atualizar esses secrets."
+          fi
+
+          {
+            echo "secrets<<EOF"
+            echo "$worker_secrets"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
       - name: Publicar Worker de HML
         uses: cloudflare/wrangler-action@v4
         with:
@@ -68,13 +94,9 @@ jobs:
           wranglerVersion: "4.156.0"
           environment: hml
           command: deploy --env hml
-          secrets: |
-            JWT_SECRET
-            RESEND_API_KEY
-            PASSWORD_RESET_FROM
-            FRONTEND_URL
+          secrets: ${{ steps.worker-secrets.outputs.secrets }}
         env:
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          PASSWORD_RESET_FROM: ${{ secrets.PASSWORD_RESET_FROM }}
-          FRONTEND_URL: ${{ secrets.FRONTEND_URL }}
+          PASSWORD_RESET_FROM: ${{ vars.PASSWORD_RESET_FROM || secrets.PASSWORD_RESET_FROM }}
+          FRONTEND_URL: ${{ vars.FRONTEND_URL || secrets.FRONTEND_URL }}
