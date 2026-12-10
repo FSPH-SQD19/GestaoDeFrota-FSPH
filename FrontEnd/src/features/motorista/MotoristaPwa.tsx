@@ -28,6 +28,11 @@ import type { Coordenadas, Ponto, Veiculo } from "./types";
 import logo from "../../assets/branding/rota/rota-symbol-color.svg";
 import "./driver.css";
 const Mapa = lazy(() => import("./Mapa"));
+const ChecklistViagemModal = lazy(() =>
+  import("../../pages/viagens/ChecklistViagemModal").then(({ ChecklistViagemModal }) => ({
+    default: ChecklistViagemModal,
+  })),
+);
 const MinhaContaModal = lazy(() =>
   import("../../components/layout/MinhaContaModal").then((module) => ({
     default: module.MinhaContaModal,
@@ -64,6 +69,8 @@ export default function MotoristaPwa({ onOpenManagement }: { onOpenManagement?: 
     [previewPosition, setPreviewPosition] = useState<Coordenadas>(),
     [locationError, setLocationError] = useState("");
   const { state, current, online, busy, encerrando } = d;
+  const viagemLegada = state.tarefas?.viagemLegada;
+  const [retornoLegado, setRetornoLegado] = useState(false);
   const tasks = viagensDoMotorista(state.tarefas);
   const first = tasks.find((t) => t.id === viagemSelecionada) ?? tasks[0];
   const foiVisitada = (id: string) =>
@@ -88,7 +95,7 @@ export default function MotoristaPwa({ onOpenManagement }: { onOpenManagement?: 
       : []);
   const pending = state.comandos.length + state.posicoes.length;
   const posicao = d.gps.posicao?.coordenadas ?? previewPosition;
-  const rota = current ? state.rota : undefined;
+  const rota = current && state.rota?.destino.id === destino?.id ? state.rota : undefined;
   function preparar(tipo: Inicio["tipo"], id: string, veiculo: Veiculo) {
     setInicio({ id: crypto.randomUUID(), tipo, tarefaId: id, veiculo });
     setModal("inicio");
@@ -226,7 +233,21 @@ export default function MotoristaPwa({ onOpenManagement }: { onOpenManagement?: 
             </div>
           ) : view === "viagens" ? (
             <>
-              {current ? (
+              {!current && viagemLegada ? (
+                <>
+                  <p className="driver-panel-label">Viagem em andamento</p>
+                  <h2 className="driver-destination">
+                    {viagemLegada.destino ?? viagemLegada.protocolo}
+                  </h2>
+                  <PrimaryButton
+                    busy={busy}
+                    disabled={!online}
+                    onClick={() => setRetornoLegado(true)}
+                  >
+                    Registrar retorno
+                  </PrimaryButton>
+                </>
+              ) : current ? (
                 <>
                   <p className="driver-panel-label">
                     {encerrando
@@ -529,7 +550,11 @@ export default function MotoristaPwa({ onOpenManagement }: { onOpenManagement?: 
               <p className="driver-hint">
                 {rota
                   ? `Calculada às ${new Date(rota.calculadaEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Estimativa sem trânsito ao vivo.`
-                  : "A rota aparecerá quando a localização e o serviço de rotas estiverem disponíveis."}
+                  : !destino?.coordenadas
+                    ? "A central precisa confirmar o destino no mapa."
+                    : !d.gps.posicao
+                      ? "Permita o acesso à localização para calcular a rota."
+                      : "Calcule a rota até o próximo destino."}
               </p>
               {current?.tipo === "ADMINISTRATIVA" && (
                 <div className="driver-list">
@@ -573,13 +598,45 @@ export default function MotoristaPwa({ onOpenManagement }: { onOpenManagement?: 
                   ))}
                 </ol>
               )}
+              {d.roteirizacaoPublica && (
+                <p className="driver-hint">
+                  Ao calcular a rota, as coordenadas da sua posição e do destino são enviadas ao{" "}
+                  <a
+                    href="https://routing.openstreetmap.de/about.html"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    serviço público OSRM da FOSSGIS
+                  </a>
+                  . Dados © OpenStreetMap.{" "}
+                  <a
+                    href="https://www.openstreetmap.org/fixthemap"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Corrigir o mapa
+                  </a>
+                </p>
+              )}
+              {d.erroRota && (
+                <p role="status" className="driver-alert">
+                  {d.erroRota}
+                </p>
+              )}
               <button
                 className="driver-secondary"
-                disabled={!online || !d.gps.posicao || encerrando}
+                disabled={
+                  !online ||
+                  !d.gps.posicao ||
+                  !destino?.coordenadas ||
+                  encerrando ||
+                  d.calculandoRota ||
+                  d.roteirizacaoPublica === null
+                }
                 onClick={() => void d.calcular(true)}
               >
                 <RefreshCw size={17} />
-                Recalcular rota
+                {d.calculandoRota ? "Calculando rota…" : rota ? "Recalcular rota" : "Calcular rota"}
               </button>
             </>
           )}
@@ -639,6 +696,19 @@ export default function MotoristaPwa({ onOpenManagement }: { onOpenManagement?: 
             </>
           )}
         </DriverDialog>
+      )}
+      {retornoLegado && viagemLegada && (
+        <Suspense fallback={null}>
+          <ChecklistViagemModal
+            modo="RETORNO"
+            viagem={viagemLegada}
+            onClose={() => setRetornoLegado(false)}
+            onConcluido={() => {
+              setRetornoLegado(false);
+              void d.refresh();
+            }}
+          />
+        </Suspense>
       )}
       {contaAberta && (
         <Suspense fallback={null}>

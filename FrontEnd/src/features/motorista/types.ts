@@ -63,6 +63,10 @@ export type Tarefas = {
   ativa: Saida | null;
   historico: Saida[];
   sessaoExpiraEm: string | null;
+  viagemLegada?: Pick<
+    import("../../types/solicitacao").SolicitacaoViagem,
+    "id" | "protocolo" | "origem" | "destino" | "veiculoAlocado" | "execucao"
+  > | null;
 };
 export type Comando =
   | { id: string; tipo: "VISITA"; ordemId: string }

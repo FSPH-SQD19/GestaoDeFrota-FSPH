@@ -2,11 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { Feature, LineString } from "geojson";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-maplibregl.setWorkerUrl(workerUrl);
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Coordenadas, Ponto, Rota } from "./types";
+
+maplibregl.setWorkerUrl(workerUrl);
+const estiloMapa =
+  import.meta.env.VITE_MAP_STYLE_URL || "https://tiles.openfreemap.org/styles/liberty";
+const semPontos: Ponto[] = [];
+
 export default function Mapa({
-  pontos = [],
+  pontos = semPontos,
   posicao,
   rota,
   onPick,
@@ -29,13 +34,14 @@ export default function Mapa({
     pick.current = onPick;
   }, [onPick]);
   const [erro, setErro] = useState("");
+  const estiloPronto = useRef(false);
   useEffect(() => {
     if (!container.current) return;
     let instance: maplibregl.Map;
     try {
       instance = new maplibregl.Map({
         container: container.current,
-        style: import.meta.env.VITE_MAP_STYLE_URL || "https://tiles.openfreemap.org/styles/liberty",
+        style: estiloMapa,
         center: [-37.07, -10.91],
         zoom: fullscreen ? 13 : 11,
         attributionControl: fullscreen ? false : undefined,
@@ -47,14 +53,22 @@ export default function Mapa({
       return;
     }
     map.current = instance;
+    instance.on("style.load", () => {
+      estiloPronto.current = true;
+      setErro("");
+    });
     if (!fullscreen) instance.addControl(new maplibregl.NavigationControl());
     else instance.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
     instance.on("error", () =>
       setErro("Não foi possível carregar parte do mapa. Confira a conexão."),
     );
+    instance.on("webglcontextlost", () => {
+      estiloPronto.current = false;
+    });
     instance.on("click", (e) => pick.current?.([e.lngLat.lng, e.lngLat.lat]));
     return () => {
       map.current = null;
+      estiloPronto.current = false;
       instance.remove();
     };
   }, [fullscreen]);
@@ -83,16 +97,21 @@ export default function Mapa({
           .addTo(instance),
       );
     }
+    return () => markers.forEach((m) => m.remove());
+  }, [pontos, posicao, fullscreen]);
+  const geometria = rota?.geometry;
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance) return;
     const update = () => {
-      if (!instance.isStyleLoaded()) return;
       const source = instance.getSource("rota") as maplibregl.GeoJSONSource | undefined;
       const data: Feature<LineString> = {
         type: "Feature",
         properties: {},
-        geometry: rota?.geometry ?? { type: "LineString", coordinates: [] },
+        geometry: geometria ?? { type: "LineString", coordinates: [] },
       };
       if (source) source.setData(data);
-      else {
+      else if (geometria) {
         instance.addSource("rota", { type: "geojson", data });
         instance.addLayer({
           id: "rota",
@@ -102,24 +121,24 @@ export default function Mapa({
         });
       }
     };
-    instance.on("load", update);
-    update();
+    instance.on("style.load", update);
+    if (estiloPronto.current) update();
     return () => {
-      instance.off("load", update);
-      markers.forEach((m) => m.remove());
+      instance.off("style.load", update);
     };
-  }, [pontos, posicao, rota, fullscreen]);
+  }, [geometria, fullscreen]);
   const camera = useRef({ posicao, focus });
   useEffect(() => {
     camera.current = { posicao, focus };
   }, [posicao, focus]);
   const followPosition = fullscreen ? undefined : posicao;
+  const temPosicao = !!posicao;
   const focusLng = focus?.[0],
     focusLat = focus?.[1];
   useEffect(() => {
-    if (!rota?.geometry.coordinates.length) return;
+    if (!geometria?.coordinates.length) return;
     const bounds = new maplibregl.LngLatBounds();
-    rota.geometry.coordinates.forEach((p) => bounds.extend(p));
+    geometria.coordinates.forEach((p) => bounds.extend(p));
     const padding = fullscreen
       ? window.matchMedia("(min-width:768px)").matches
         ? { top: 80, bottom: 80, left: 460, right: 60 }
@@ -131,9 +150,12 @@ export default function Mapa({
           }
       : 40;
     map.current?.fitBounds(bounds, { padding, maxZoom: 15 });
-  }, [rota, fullscreen]);
+  }, [geometria, fullscreen]);
   useEffect(() => {
-    const center = camera.current.posicao ?? camera.current.focus;
+    const center =
+      recenterToken > 0
+        ? (camera.current.posicao ?? camera.current.focus)
+        : (camera.current.focus ?? camera.current.posicao);
     if (center)
       map.current?.easeTo({
         center,
@@ -143,7 +165,7 @@ export default function Mapa({
             : [0, -Math.min(window.innerHeight * 0.2, 180)]
           : [0, 0],
       });
-  }, [followPosition, focusLng, focusLat, recenterToken, fullscreen]);
+  }, [followPosition, temPosicao, focusLng, focusLat, recenterToken, fullscreen]);
   return (
     <div className={fullscreen ? "driver-map" : "space-y-2"}>
       <div

@@ -10,6 +10,7 @@ export type WorkerRuntime = {
   issuer: string;
   audience: string;
   driverPwaEnabled?: string;
+  driverPublicRouting?: string;
   osrmUrl?: string;
   osrmToken?: string;
   resendApiKey?: string;

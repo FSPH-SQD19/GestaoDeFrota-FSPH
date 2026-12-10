@@ -20,6 +20,7 @@ test("motorista inicia, registra abastecimento offline e sincroniza sem duplicar
   const historico: unknown[] = [];
   const comandos = new Set<string>();
   let abastecimentos = 0;
+  let pedidoRota: unknown;
   const veiculo = { id: veiculoId, placa: "ROTA1234", modelo: "Fiat Cronos", odometroAtual: "100" };
   await page.route("https://fonts.googleapis.com/**", (r) =>
     r.fulfill({ contentType: "text/css", body: "" }),
@@ -33,6 +34,8 @@ test("motorista inicia, registra abastecimento offline e sincroniza sem duplicar
       },
     }),
   );
+  await page.context().grantPermissions(["geolocation"]);
+  await page.context().setGeolocation({ longitude: -37.07, latitude: -10.91, accuracy: 10 });
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/auth/sessao"))
@@ -47,7 +50,8 @@ test("motorista inicia, registra abastecimento offline e sincroniza sem duplicar
         },
       });
     if (path.endsWith("/auth/csrf")) return route.fulfill({ json: { csrfToken: "a".repeat(64) } });
-    if (path.endsWith("/motorista/config")) return route.fulfill({ json: { enabled: true } });
+    if (path.endsWith("/motorista/config"))
+      return route.fulfill({ json: { enabled: true, roteirizacaoPublica: true } });
     if (path.endsWith("/motorista/fornecedores")) return route.fulfill({ json: [] });
     if (path.endsWith("/motorista/tarefas"))
       return route.fulfill({
@@ -103,11 +107,25 @@ test("motorista inicia, registra abastecimento offline e sincroniza sem duplicar
       return route.fulfill({ json: ativa });
     }
     if (path.endsWith("/posicoes")) return route.fulfill({ json: { aceitas: [] } });
-    if (path.endsWith("/rota"))
+    if (path.endsWith("/rota")) {
+      pedidoRota = route.request().postDataJSON();
       return route.fulfill({
-        status: 503,
-        json: { message: "Serviço de rotas temporariamente indisponível." },
+        json: {
+          destino: { id: "destino", nome: "Hospital Regional", coordenadas: [-37.1, -10.9] },
+          geometry: {
+            type: "LineString",
+            coordinates: [
+              [-37.07, -10.91],
+              [-37.1, -10.9],
+            ],
+          },
+          distancia: 3100,
+          duracao: 300,
+          instrucoes: [{ texto: "Siga pela Avenida Ivo do Prado", distancia: 3100 }],
+          calculadaEm: new Date().toISOString(),
+        },
       });
+    }
     return route.fulfill({ status: 404, json: { message: "Não encontrado" } });
   });
   await page.goto("/motorista");
@@ -123,6 +141,16 @@ test("motorista inicia, registra abastecimento offline e sincroniza sem duplicar
   await page.getByLabel("Freios de saída", { exact: true }).selectOption("CONFORME");
   await page.getByRole("button", { name: "Iniciar viagem", exact: true }).click();
   await expect(page.getByRole("button", { name: "Finalizar viagem", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Ver percurso", exact: true }).click();
+  const calcularRota = page.getByRole("button", { name: "Calcular rota", exact: true });
+  await expect(calcularRota).toBeEnabled();
+  expect(pedidoRota).toBeUndefined();
+  await calcularRota.click();
+  await expect(
+    page.getByText("Siga pela Avenida Ivo do Prado", { exact: true }).last(),
+  ).toBeVisible();
+  expect(pedidoRota).toEqual({ origem: [-37.07, -10.91], usarServicoPublico: true });
+  await page.keyboard.press("Escape");
   await page.evaluate(() => {
     Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
     window.dispatchEvent(new Event("offline"));

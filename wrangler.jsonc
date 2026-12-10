@@ -46,7 +46,8 @@
       },
       "vars": {
         "NODE_ENV": "production",
-        "DRIVER_PWA_ENABLED": "false",
+        "DRIVER_PWA_ENABLED": "true",
+        "DRIVER_PUBLIC_ROUTING": "true",
         "JWT_ISSUER": "fsph-frota-api-hml",
         "JWT_AUDIENCE": "fsph-frota-web-hml",
       },
